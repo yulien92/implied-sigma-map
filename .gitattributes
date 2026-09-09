@@ -1,0 +1,5 @@
+# Pine artifacts and the frozen baseline are fingerprinted byte-for-byte.
+# Preserve their exact bytes across Git add/checkout on every platform.
+# CR is a valid line ending, not trailing whitespace; retain all default checks.
+*.pine -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+*.pine.fixture -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

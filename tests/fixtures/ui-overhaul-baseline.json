@@ -1,0 +1,254 @@
+{
+  "schemaVersion": 2,
+  "baseline": {
+    "version": "1.5.4",
+    "canonicalFile": "SPX_Implied_Sigma_Map.pine",
+    "fixtureFile": "tests/fixtures/baseline-1.5.4/SPX_Implied_Sigma_Map.pine.fixture",
+    "sha256": "53AC9A0B241E19EFD70554269CB467B547F30B09DC787823DB9A221EF141C4A8",
+    "lines": 1883,
+    "bytes": 119150,
+    "inputCalls": 131,
+    "pineVersion": 6
+  },
+  "sourceClasses": {
+    "baseline": {
+      "id": "baseline-1.5.4",
+      "versionPattern": "^1\\.5\\.4$",
+      "inputCallsRule": "exact",
+      "inputCalls": 131,
+      "requestSecurityCalls": 2,
+      "lookaheadOffUses": 2,
+      "lookaheadOnUses": 0,
+      "alertConditions": 10,
+      "tableColumns": 2,
+      "tableRows": 60,
+      "allocatedLines": 65,
+      "allocatedLabels": 65,
+      "allocatedBoxes": 9,
+      "declaredMaxLines": 70,
+      "declaredMaxLabels": 70,
+      "declaredMaxBoxes": 12,
+      "requiresStatusBadge": false
+    },
+    "successor": {
+      "id": "successor-2.0.0",
+      "versionPattern": "^2\\.0\\.0(?:-rc\\.\\d+)?$",
+      "inputCallsRule": "maximum",
+      "inputCalls": 106,
+      "requestSecurityCalls": 2,
+      "lookaheadOffUses": 2,
+      "lookaheadOnUses": 0,
+      "alertConditions": 10,
+      "tableColumns": 3,
+      "tableRows": 60,
+      "allocatedLines": 65,
+      "allocatedLabels": 66,
+      "allocatedBoxes": 9,
+      "declaredMaxLines": 70,
+      "declaredMaxLabels": 70,
+      "declaredMaxBoxes": 12,
+      "requiresStatusBadge": true
+    }
+  },
+  "topology": {
+    "requestSecurityCalls": 2,
+    "lookaheadOffUses": 2,
+    "lookaheadOnUses": 0,
+    "alertConditions": 10,
+    "tables": 1,
+    "tableColumns": 2,
+    "tableRows": 60,
+    "allocatedLines": 65,
+    "allocatedLabels": 65,
+    "allocatedBoxes": 9,
+    "declaredMaxLines": 70,
+    "declaredMaxLabels": 70,
+    "declaredMaxBoxes": 12
+  },
+  "sigmaMagnitudes": [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0],
+  "numericCases": [
+    {
+      "id": "NUM-DIRECT-SYM",
+      "kind": "direct-symmetric-atm",
+      "inputs": {
+        "anchorPoints": 7745.06,
+        "callDailyIvPercent": 0.9491,
+        "putDailyIvPercent": 0.9376
+      },
+      "inputUnits": {
+        "anchorPoints": "index points",
+        "callDailyIvPercent": "percent",
+        "putDailyIvPercent": "percent"
+      },
+      "expected": {
+        "averageDailyIvPercent": 0.94335,
+        "oneSigmaPoints": 73.06302351
+      },
+      "expectedUnits": {
+        "averageDailyIvPercent": "percent",
+        "oneSigmaPoints": "index points"
+      },
+      "tolerance": {
+        "ivPercent": 1e-7,
+        "points": 1e-4
+      }
+    },
+    {
+      "id": "NUM-ANNUALIZED",
+      "kind": "annualized-atm",
+      "inputs": {
+        "callAnnualIvPercent": 15.0,
+        "putAnnualIvPercent": 17.0,
+        "tradingDaysPerYear": 252
+      },
+      "inputUnits": {
+        "callAnnualIvPercent": "percent",
+        "putAnnualIvPercent": "percent",
+        "tradingDaysPerYear": "trading days per year"
+      },
+      "expected": {
+        "averageDailyIvPercent": 1.0079052613579391
+      },
+      "expectedUnits": {
+        "averageDailyIvPercent": "percent"
+      },
+      "tolerance": {
+        "ivPercent": 1e-7
+      }
+    },
+    {
+      "id": "NUM-VIX1D",
+      "kind": "vix1d-business-day",
+      "inputs": {
+        "anchorPoints": 7674.1,
+        "indexValuePercent": 10.0,
+        "annualizationDays": 252
+      },
+      "inputUnits": {
+        "anchorPoints": "index points",
+        "indexValuePercent": "percent",
+        "annualizationDays": "business days per year"
+      },
+      "expected": {
+        "dailyVolDecimal": 0.0062994079,
+        "oneSigmaPoints": 48.3423
+      },
+      "expectedUnits": {
+        "dailyVolDecimal": "decimal fraction",
+        "oneSigmaPoints": "index points"
+      },
+      "tolerance": {
+        "dailyVolDecimal": 1e-7,
+        "points": 1e-4
+      }
+    },
+    {
+      "id": "NUM-VIX",
+      "kind": "vix-calendar-day",
+      "inputs": {
+        "anchorPoints": 7674.1,
+        "indexValuePercent": 15.13,
+        "annualizationDays": 365
+      },
+      "inputUnits": {
+        "anchorPoints": "index points",
+        "indexValuePercent": "percent",
+        "annualizationDays": "calendar days per year"
+      },
+      "expected": {
+        "dailyVolDecimal": 0.0079194039,
+        "oneSigmaPoints": 60.7743
+      },
+      "expectedUnits": {
+        "dailyVolDecimal": "decimal fraction",
+        "oneSigmaPoints": "index points"
+      },
+      "tolerance": {
+        "dailyVolDecimal": 1e-7,
+        "points": 1e-4
+      }
+    }
+  ],
+  "alerts": [
+    {
+      "order": 1,
+      "selector": "enableCrossAbove050",
+      "event": "rawCrossAbove050",
+      "eventExpression": "ta.crossover(close, upper050)",
+      "title": "Price Crossed Above +0.50σ",
+      "message": "Price crossed above +0.50σ"
+    },
+    {
+      "order": 2,
+      "selector": "enableCrossBelow050",
+      "event": "rawCrossBelow050",
+      "eventExpression": "ta.crossunder(close, lower050)",
+      "title": "Price Crossed Below -0.50σ",
+      "message": "Price crossed below -0.50σ"
+    },
+    {
+      "order": 3,
+      "selector": "enableCrossAbove100",
+      "event": "rawCrossAbove100",
+      "eventExpression": "ta.crossover(close, upper100)",
+      "title": "Price Crossed Above +1σ",
+      "message": "Price crossed above +1σ"
+    },
+    {
+      "order": 4,
+      "selector": "enableCrossBelow100",
+      "event": "rawCrossBelow100",
+      "eventExpression": "ta.crossunder(close, lower100)",
+      "title": "Price Crossed Below -1σ",
+      "message": "Price crossed below -1σ"
+    },
+    {
+      "order": 5,
+      "selector": "enableCrossAbove150",
+      "event": "rawCrossAbove150",
+      "eventExpression": "ta.crossover(close, upper150)",
+      "title": "Price Crossed Above +1.50σ",
+      "message": "Price crossed above +1.50σ"
+    },
+    {
+      "order": 6,
+      "selector": "enableCrossBelow150",
+      "event": "rawCrossBelow150",
+      "eventExpression": "ta.crossunder(close, lower150)",
+      "title": "Price Crossed Below -1.50σ",
+      "message": "Price crossed below -1.50σ"
+    },
+    {
+      "order": 7,
+      "selector": "enableCrossAbove200",
+      "event": "rawCrossAbove200",
+      "eventExpression": "ta.crossover(close, upper200)",
+      "title": "Price Crossed Above +2σ",
+      "message": "Price crossed above +2σ"
+    },
+    {
+      "order": 8,
+      "selector": "enableCrossBelow200",
+      "event": "rawCrossBelow200",
+      "eventExpression": "ta.crossunder(close, lower200)",
+      "title": "Price Crossed Below -2σ",
+      "message": "Price crossed below -2σ"
+    },
+    {
+      "order": 9,
+      "selector": "enableReentryBelow100",
+      "event": "rawReentryBelow100",
+      "eventExpression": "ta.crossunder(close, upper100)",
+      "title": "Price Re-entered Below +1σ",
+      "message": "Price re-entered below +1σ"
+    },
+    {
+      "order": 10,
+      "selector": "enableReentryAbove100",
+      "event": "rawReentryAbove100",
+      "eventExpression": "ta.crossover(close, lower100)",
+      "title": "Price Re-entered Above -1σ",
+      "message": "Price re-entered above -1σ"
+    }
+  ]
+}

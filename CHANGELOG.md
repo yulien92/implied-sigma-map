@@ -2,6 +2,40 @@
 
 Summary of the most important changes for non-programmer users.
 
+## [Unreleased]
+
+### 2.0.0-rc.1 — UI/UX overhaul (not published)
+
+- Reorganized Inputs into ten groups, with progressive disclosure and manual IV capture diagnostics.
+- Added Compact, Standard, Advanced and Custom dashboards, with one bounded three-column table.
+- Added READY, REVIEW, PARTIAL, WAITING and INVALID presentation without changing calculation or alert truth.
+- Added shared sigma presets, ATM-only chart scopes, theme/style presets and independent zone selection.
+- Implemented family-prefixed labels, global Nearest Only, eight price-preserving lanes, same-tick duplicate suppression and optional ΔPx.
+- Implemented one persistent adaptive on-chart status badge within the approved 65-line/66-label/9-box allocation.
+- Added a manual migration guide. Arbitrary legacy intermediate-level subsets and per-magnitude/per-zone styling are not automatically reproduced.
+- Extended deterministic label and badge contract tests. These are local specification models and source assertions, not Pine runtime execution.
+- Exact-source TradingView compilation, complete visual/replay/live validation and final-version promotion remain pending. Existing alerts, cloud and public state are unchanged.
+
+## [1.5.4] — 4 Sep 2026
+
+### Accuracy, validation, and release safeguards
+
+- Non-standard chart types now fail closed instead of using synthetic OHLC values as if they were market prices.
+- Automatic anchors now accept supported time-based intraday charts or an exact eligible `1D` cash-session bar; multi-day, weekly, monthly, tick, and non-cash daily contexts report an explicit unsupported-timeframe status.
+- Exact `1D` eligibility now follows TradingView's daily-bar semantics instead of comparing daily timestamps to intraday RTH clock boundaries.
+- Premarket rollover, configured RTH capture, early-close fallback, and close-date tracking now use one configured-session model and actual bar close timestamps.
+- Extended-hours bars can no longer enter through the exchange early-close fallback after the configured RTH end.
+- Next Session CBOE final times are checked against the selected source-timeframe grid and report a misalignment instead of waiting indefinitely.
+- Manual Anchor no longer leaves Next Session CBOE maps waiting forever on multi-day, weekly, monthly, or tick charts; unsupported Next Session CBOE finalization now fails closed with a dedicated status while a valid ATM map remains available.
+- VIX1D and VIX now use separate source-defined annualization bases: 252 business days for VIX1D and 365 calendar days for VIX; the dashboard labels the latter as **VIX Calendar-Day Equivalent**.
+- VIX/VIX1D comparison now uses strict exact-timestamp pairing with a dedicated zero-minute tolerance instead of borrowing the wider source-freshness allowance.
+- Expiration validation on an open realtime bar now uses the current New York date rather than a higher-timeframe bar's scheduled future close; confirmed historical and captured Next Session dates remain deterministic.
+- Custom VIX1D or VIX symbols remain usable, but the dashboard now identifies the selected symbol and warns users to verify annualized percentage units before treating the result as comparable.
+- Relative-volatility comparison confidence now includes numeric IV validity, expiration, any supplied strike, freshness/alignment, attestations, and threshold ordering before displaying a green status.
+- Invalid context-threshold ordering now appears in the overall validation status.
+- Added a dependency-free regression/static suite, deterministic canonical-to-variant synchronization, and complete usage and validation documentation.
+- Removed unused metadata and calculation aliases while retaining the displayed version identifier.
+
 ## [1.5.3] — 14 Aug 2026
 
 ### Current Session anchor correction
