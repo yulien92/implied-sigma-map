@@ -1,9 +1,10 @@
 //@version=6
 indicator("Implied Sigma Map", shorttitle = "Implied Sigma Map", overlay = true, format = format.price, precision = 2, max_lines_count = 70, max_labels_count = 70, max_boxes_count = 12)
-const string INDICATOR_VERSION = "2.0.0-rc.1"
+const string INDICATOR_VERSION = "2.0.0-rc.5"
 const int MAX_DRAWING_BARS_BACK = 5000
 const float VIX1D_BUSINESS_DAYS = 252.0
 const float VIX_CALENDAR_DAYS = 365.0
+const float STRADDLE_TO_ONE_SIGMA = 1.2533141373155001
 const float CBOE_SOURCE_ALIGNMENT_TOLERANCE_MINUTES = 0.0
 const string DEFAULT_VIX1D_SYMBOL = "CBOE:VIX1D"
 const string DEFAULT_VIX_SYMBOL = "CBOE:VIX"
@@ -19,8 +20,10 @@ const string GROUP_ADVANCED = "08 · Advanced Calculation"
 const string GROUP_APPEARANCE = "09 · Appearance"
 const string GROUP_ALERTS = "10 · Alerts"
 const string INLINE_ANCHOR = "anchor"
+const string INLINE_IV_METHOD = "iv_method"
 const string INLINE_DAILY_IV = "daily_iv"
 const string INLINE_ANNUAL_IV = "annual_iv"
+const string INLINE_EXPIRATION = "expiration"
 const string INLINE_CONTRACT = "contract"
 const string INLINE_ATTESTATIONS = "attestations"
 const string INLINE_DASHBOARD_LAYOUT = "dashboard_layout"
@@ -86,6 +89,12 @@ const string ALERT_CONFIRM_BAR_CLOSE = "Bar Close"
 const string ALERT_CONFIRM_INTRABAR = "Intrabar"
 const string METHOD_DIRECT = "Direct Daily IV"
 const string METHOD_ANNUAL = "Annualized IV"
+const string METHOD_STRADDLE = "ATM Straddle Mid (pts)"
+const string EXPIRATION_MODE_CUSTOM = "Custom (YYYY-MM-DD)"
+const string EXPIRATION_MODE_0DTE = "0DTE (Session Date)"
+const string EXPIRATION_MODE_1DTE = "1DTE (Next Weekday)"
+const string PROJECTION_LINEAR = "Linear"
+const string PROJECTION_LOGNORMAL = "Log-Normal (exp)"
 const string LABEL_SIGMA_PRICE = "Sigma + Price"
 const string LABEL_SIGMA_DISTANCE = "Sigma + Distance"
 const string LABEL_SIGMA_PRICE_DISTANCE = "Sigma + Price + Distance"
@@ -163,6 +172,8 @@ const string DIAG_CAPTURE_TIME_STALE = "CAPTURE_TIME_STALE"
 const string DIAG_CAPTURE_TIME_FUTURE = "CAPTURE_TIME_FUTURE"
 const string DIAG_CAPTURE_TIME_BAR_RELATIVE = "CAPTURE_TIME_BAR_RELATIVE"
 const string DIAG_IV_DIVERGENCE_HIGH = "IV_DIVERGENCE_HIGH"
+const string DIAG_ANCHOR_CAPTURE_DRIFT = "ANCHOR_CAPTURE_DRIFT"
+const string DIAG_INTRADAY_RTH_ALIGNMENT = "INTRADAY_RTH_ALIGNMENT"
 const string DIAG_CBOE_FINALIZATION_TF_UNSUPPORTED = "CBOE_FINALIZATION_TF_UNSUPPORTED"
 const string DIAG_CBOE_SOURCE_TF_INVALID = "CBOE_SOURCE_TF_INVALID"
 const string DIAG_CBOE_FINAL_TIME_MISALIGNED = "CBOE_FINAL_TIME_MISALIGNED"
@@ -442,7 +453,7 @@ f_diagnostic_scope(string diagnosticCode) =>
         result := SCOPE_GLOBAL
     else if diagnosticCode == DIAG_ANCHOR_TIMEFRAME_UNSUPPORTED or diagnosticCode == DIAG_WAIT_RTH_CLOSE or diagnosticCode == DIAG_ANCHOR_INVALID
         result := SCOPE_ANCHOR
-    else if diagnosticCode == DIAG_ATM_IV_INVALID or diagnosticCode == DIAG_EXPIRATION_MISSING or diagnosticCode == DIAG_EXPIRATION_INVALID or diagnosticCode == DIAG_STRIKE_REFERENCE_MISSING or diagnosticCode == DIAG_STRIKE_DISTANCE_EXCEEDED or diagnosticCode == DIAG_ATTESTATION_EXPIRATION_MISSING or diagnosticCode == DIAG_ATTESTATION_CAPTURE_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_CAPTURE_TIME_FUTURE or diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH
+    else if diagnosticCode == DIAG_ATM_IV_INVALID or diagnosticCode == DIAG_EXPIRATION_MISSING or diagnosticCode == DIAG_EXPIRATION_INVALID or diagnosticCode == DIAG_STRIKE_REFERENCE_MISSING or diagnosticCode == DIAG_STRIKE_DISTANCE_EXCEEDED or diagnosticCode == DIAG_ATTESTATION_EXPIRATION_MISSING or diagnosticCode == DIAG_ATTESTATION_CAPTURE_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_CAPTURE_TIME_FUTURE or diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH or diagnosticCode == DIAG_ANCHOR_CAPTURE_DRIFT or diagnosticCode == DIAG_INTRADAY_RTH_ALIGNMENT
         result := SCOPE_ATM
     else if diagnosticCode == DIAG_VIX1D_UNAVAILABLE
         result := SCOPE_VIX1D
@@ -457,9 +468,9 @@ f_diagnostic_severity(string diagnosticCode) =>
     string result = SEVERITY_VALID
     if diagnosticCode == DIAG_CHART_NON_STANDARD or diagnosticCode == DIAG_ANCHOR_TIMEFRAME_UNSUPPORTED or diagnosticCode == DIAG_NO_MAP_SELECTED or diagnosticCode == DIAG_ANCHOR_INVALID or diagnosticCode == DIAG_ATM_IV_INVALID or diagnosticCode == DIAG_CBOE_FINALIZATION_TF_UNSUPPORTED or diagnosticCode == DIAG_CBOE_SOURCE_TF_INVALID or diagnosticCode == DIAG_CBOE_FINAL_TIME_MISALIGNED or diagnosticCode == DIAG_VIX1D_UNAVAILABLE or diagnosticCode == DIAG_VIX_UNAVAILABLE
         result := SEVERITY_BLOCKING
-    else if diagnosticCode == DIAG_WAIT_RTH_CLOSE or diagnosticCode == DIAG_WAIT_HOST_UPDATE or diagnosticCode == DIAG_WAIT_CBOE_FINAL or diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_AUTO_FEED_BEST_EFFORT or diagnosticCode == DIAG_BENCHMARK_CONTEXT_ONLY
+    else if diagnosticCode == DIAG_WAIT_RTH_CLOSE or diagnosticCode == DIAG_WAIT_HOST_UPDATE or diagnosticCode == DIAG_WAIT_CBOE_FINAL or diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_INTRADAY_RTH_ALIGNMENT or diagnosticCode == DIAG_AUTO_FEED_BEST_EFFORT or diagnosticCode == DIAG_BENCHMARK_CONTEXT_ONLY
         result := SEVERITY_INFO
-    else if diagnosticCode == DIAG_EXPIRATION_MISSING or diagnosticCode == DIAG_EXPIRATION_INVALID or diagnosticCode == DIAG_STRIKE_REFERENCE_MISSING or diagnosticCode == DIAG_STRIKE_DISTANCE_EXCEEDED or diagnosticCode == DIAG_ATTESTATION_EXPIRATION_MISSING or diagnosticCode == DIAG_ATTESTATION_CAPTURE_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_CAPTURE_TIME_FUTURE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH or diagnosticCode == DIAG_CBOE_STALE or diagnosticCode == DIAG_CBOE_EXPECTED_DELAY or diagnosticCode == DIAG_CBOE_SOURCE_MISMATCH or diagnosticCode == DIAG_CBOE_HISTORICAL_UNVERIFIED or diagnosticCode == DIAG_CUSTOM_VOL_SOURCE or diagnosticCode == DIAG_CONTEXT_THRESHOLDS_INVALID
+    else if diagnosticCode == DIAG_EXPIRATION_MISSING or diagnosticCode == DIAG_EXPIRATION_INVALID or diagnosticCode == DIAG_STRIKE_REFERENCE_MISSING or diagnosticCode == DIAG_STRIKE_DISTANCE_EXCEEDED or diagnosticCode == DIAG_ATTESTATION_EXPIRATION_MISSING or diagnosticCode == DIAG_ATTESTATION_CAPTURE_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_CAPTURE_TIME_FUTURE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH or diagnosticCode == DIAG_ANCHOR_CAPTURE_DRIFT or diagnosticCode == DIAG_CBOE_STALE or diagnosticCode == DIAG_CBOE_EXPECTED_DELAY or diagnosticCode == DIAG_CBOE_SOURCE_MISMATCH or diagnosticCode == DIAG_CBOE_HISTORICAL_UNVERIFIED or diagnosticCode == DIAG_CUSTOM_VOL_SOURCE or diagnosticCode == DIAG_CONTEXT_THRESHOLDS_INVALID
         result := SEVERITY_WARNING
     result
 f_diagnostic_action(string diagnosticCode) =>
@@ -468,10 +479,10 @@ f_diagnostic_action(string diagnosticCode) =>
         result := ACTION_FIX
     else if diagnosticCode == DIAG_WAIT_RTH_CLOSE or diagnosticCode == DIAG_WAIT_HOST_UPDATE or diagnosticCode == DIAG_WAIT_CBOE_FINAL or diagnosticCode == DIAG_CBOE_EXPECTED_DELAY or diagnosticCode == DIAG_CBOE_SOURCE_MISMATCH
         result := ACTION_WAIT
-    else if diagnosticCode == DIAG_STRIKE_DISTANCE_EXCEEDED or diagnosticCode == DIAG_ATTESTATION_EXPIRATION_MISSING or diagnosticCode == DIAG_ATTESTATION_CAPTURE_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH or diagnosticCode == DIAG_VIX1D_UNAVAILABLE or diagnosticCode == DIAG_VIX_UNAVAILABLE or diagnosticCode == DIAG_CBOE_STALE or diagnosticCode == DIAG_CBOE_HISTORICAL_UNVERIFIED or diagnosticCode == DIAG_CUSTOM_VOL_SOURCE
+    else if diagnosticCode == DIAG_STRIKE_DISTANCE_EXCEEDED or diagnosticCode == DIAG_ATTESTATION_EXPIRATION_MISSING or diagnosticCode == DIAG_ATTESTATION_CAPTURE_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH or diagnosticCode == DIAG_ANCHOR_CAPTURE_DRIFT or diagnosticCode == DIAG_VIX1D_UNAVAILABLE or diagnosticCode == DIAG_VIX_UNAVAILABLE or diagnosticCode == DIAG_CBOE_STALE or diagnosticCode == DIAG_CBOE_HISTORICAL_UNVERIFIED or diagnosticCode == DIAG_CUSTOM_VOL_SOURCE
         result := ACTION_VERIFY
     result
-f_diagnostic_message(string diagnosticCode, float captureAge, int captureLimit, float divergenceValue, float divergenceLimit) =>
+f_diagnostic_message(string diagnosticCode, float captureAge, int captureLimit, float divergenceValue, float divergenceLimit, float driftPct = na, float driftLimitPct = na, float rthRemainingMinutes = na, float rthSqrtScale = na) =>
     string result = ""
     if diagnosticCode == DIAG_CHART_NON_STANDARD
         result := "UNSUPPORTED · Use a standard price chart."
@@ -507,6 +518,10 @@ f_diagnostic_message(string diagnosticCode, float captureAge, int captureLimit, 
         result := "INFO · IV age is bar-relative; live freshness unverified."
     else if diagnosticCode == DIAG_IV_DIVERGENCE_HIGH
         result := "DIVERGENCE · Call/Put IV differs by " + f_number(divergenceValue, "0.0") + "%; limit " + f_number(divergenceLimit, "0.0") + "%."
+    else if diagnosticCode == DIAG_ANCHOR_CAPTURE_DRIFT
+        result := "DRIFT · IV capture underlying differs from Anchor by " + f_number(driftPct, "0.00") + "%; limit " + f_number(driftLimitPct, "0.00") + "%."
+    else if diagnosticCode == DIAG_INTRADAY_RTH_ALIGNMENT
+        result := "INFO · " + f_number(rthRemainingMinutes, "0") + " min to RTH close (√t/T " + f_number(rthSqrtScale, "0.00") + "×); static map uses full-session IV."
     else if diagnosticCode == DIAG_CBOE_FINALIZATION_TF_UNSUPPORTED
         result := "UNSUPPORTED · Next Session finalization needs a supported timeframe."
     else if diagnosticCode == DIAG_CBOE_SOURCE_TF_INVALID
@@ -552,7 +567,7 @@ f_diagnostic_effect(string diagnosticCode) =>
         result := "ATM blocked; independent CBOE maps remain eligible."
     else if diagnosticCode == DIAG_EXPIRATION_MISSING or diagnosticCode == DIAG_EXPIRATION_INVALID or diagnosticCode == DIAG_STRIKE_REFERENCE_MISSING or diagnosticCode == DIAG_STRIKE_DISTANCE_EXCEEDED or diagnosticCode == DIAG_ATTESTATION_EXPIRATION_MISSING or diagnosticCode == DIAG_ATTESTATION_CAPTURE_MISSING
         result := "Geometry unchanged; frozen comparison remains unacceptable."
-    else if diagnosticCode == DIAG_CAPTURE_TIME_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_CAPTURE_TIME_FUTURE or diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH
+    else if diagnosticCode == DIAG_CAPTURE_TIME_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_CAPTURE_TIME_FUTURE or diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH or diagnosticCode == DIAG_ANCHOR_CAPTURE_DRIFT
         result := "Warning or information only; geometry, comparison, and alerts unchanged."
     else if diagnosticCode == DIAG_CBOE_FINALIZATION_TF_UNSUPPORTED or diagnosticCode == DIAG_CBOE_SOURCE_TF_INVALID or diagnosticCode == DIAG_CBOE_FINAL_TIME_MISALIGNED
         result := "Affected selected CBOE components blocked; ATM remains independent."
@@ -568,7 +583,7 @@ f_diagnostic_effect(string diagnosticCode) =>
         result := "Individual maps remain eligible; cross-source comparison unavailable."
     else if diagnosticCode == DIAG_CONTEXT_THRESHOLDS_INVALID
         result := "Context classification and comparison unavailable; maps unchanged."
-    else if diagnosticCode == DIAG_AUTO_FEED_BEST_EFFORT or diagnosticCode == DIAG_BENCHMARK_CONTEXT_ONLY
+    else if diagnosticCode == DIAG_AUTO_FEED_BEST_EFFORT or diagnosticCode == DIAG_BENCHMARK_CONTEXT_ONLY or diagnosticCode == DIAG_INTRADAY_RTH_ALIGNMENT
         result := "Informational disclosure; no validity change."
     result
 f_dashboard_field_policy(string fieldId, string selectedDetail, bool customSession, bool customIv, bool customSigma, bool customReferences, bool customValidation, bool customDiagnostics) =>
@@ -1003,7 +1018,14 @@ f_observed_freshness(string selectedFeedMode, bool dataValid, float sourceAgeMin
             result := FEED_STATUS_STALE
     result
 f_cboe_source_payload(int finalEndHour, int finalEndMinute, string timezoneValue) =>
-    int configuredFinalTimestamp = timestamp(timezoneValue, year(time, timezoneValue), month(time, timezoneValue), dayofmonth(time, timezoneValue), finalEndHour, finalEndMinute)
+    var int cachedDay = na
+    var int cachedBarTime = na
+    var int configuredFinalTimestamp = na
+    int barDay = dayofmonth(time, timezoneValue)
+    if na(cachedDay) or barDay != cachedDay or time - cachedBarTime >= 86400000
+        cachedDay := barDay
+        cachedBarTime := time
+        configuredFinalTimestamp := timestamp(timezoneValue, year(time, timezoneValue), month(time, timezoneValue), barDay, finalEndHour, finalEndMinute)
     var float finalSessionValue = na
     var int finalSessionTime = na
     bool configuredFinalBarClosed = time_close == configuredFinalTimestamp and time_close <= timenow
@@ -1011,6 +1033,27 @@ f_cboe_source_payload(int finalEndHour, int finalEndMinute, string timezoneValue
         finalSessionValue := close
         finalSessionTime := time_close
     [close, time, time_close, close[1], time[1], time_close[1], finalSessionValue, finalSessionTime]
+f_sigma_level_price(float anchorValue, float oneSigmaPoints, float multiplier, bool upperSide, bool useLogNormal) =>
+    float result = na
+    if not na(anchorValue) and anchorValue > 0.0 and not na(oneSigmaPoints)
+        if useLogNormal
+            float sigmaDecimal = oneSigmaPoints / anchorValue
+            result := upperSide ? anchorValue * math.exp(sigmaDecimal * multiplier) : anchorValue * math.exp(-sigmaDecimal * multiplier)
+        else
+            result := upperSide ? anchorValue + oneSigmaPoints * multiplier : anchorValue - oneSigmaPoints * multiplier
+    result
+f_rth_session_duration_ms(string sessionSpec) =>
+    int result = na
+    if str.length(sessionSpec) >= 9
+        float parsedStartHour = str.tonumber(str.substring(sessionSpec, 0, 2))
+        float parsedStartMinute = str.tonumber(str.substring(sessionSpec, 2, 4))
+        float parsedEndHour = str.tonumber(str.substring(sessionSpec, 5, 7))
+        float parsedEndMinute = str.tonumber(str.substring(sessionSpec, 7, 9))
+        if not na(parsedStartHour) and not na(parsedStartMinute) and not na(parsedEndHour) and not na(parsedEndMinute)
+            int totalSessionMinutes = (int(parsedEndHour) * 60 + int(parsedEndMinute)) - (int(parsedStartHour) * 60 + int(parsedStartMinute))
+            if totalSessionMinutes > 0
+                result := totalSessionMinutes * 60000
+    result
 f_update_line(line lineId, int leftBar, int rightBar, float levelPrice, bool visible, color baseColor, int transparency, int lineWidth, string selectedStyle) =>
     float safePrice = levelPrice
     if na(safePrice)
@@ -1053,7 +1096,12 @@ f_chart_line_plan_set(array<int> leftBars, array<int> rightBars, array<float> pr
         array.set(styles, slotIndex, selectedStyle)
 f_resolve_atm_line_visibility(array<bool> resolvedVisibility, array<float> candidatePrices, array<float> candidateMagnitudes, array<bool> baseEligibility, float currentPrice, string selectedScope, float upperOneSigmaPoints, float lowerOneSigmaPoints, float maximumSigmaDistance) =>
     array.clear(resolvedVisibility)
-    [nearestFirstIndex, nearestSecondIndex] = f_two_nearest_indices(candidatePrices, candidateMagnitudes, baseEligibility, currentPrice)
+    int nearestFirstIndex = -1
+    int nearestSecondIndex = -1
+    if selectedScope == CHART_SCOPE_NEAREST
+        [firstIdx, secondIdx] = f_two_nearest_indices(candidatePrices, candidateMagnitudes, baseEligibility, currentPrice)
+        nearestFirstIndex := firstIdx
+        nearestSecondIndex := secondIdx
     int candidateCount = math.min(array.size(candidatePrices), math.min(array.size(candidateMagnitudes), array.size(baseEligibility)))
     if candidateCount > 0
         for candidateIndex = 0 to candidateCount - 1
@@ -1075,10 +1123,42 @@ f_chart_line_plan_set_pair(array<int> leftBars, array<int> rightBars, array<floa
     f_chart_line_plan_set(leftBars, rightBars, prices, visibility, colors, transparencies, widths, styles, firstSlot, leftBar, rightBar, upperPrice, upperVisible, baseColor, upperTransparency, upperWidth, selectedStyle)
     f_chart_line_plan_set(leftBars, rightBars, prices, visibility, colors, transparencies, widths, styles, firstSlot + 1, leftBar, rightBar, lowerPrice, lowerVisible, baseColor, lowerTransparency, lowerWidth, selectedStyle)
 f_apply_chart_line_plan(array<line> lineHandles, array<int> leftBars, array<int> rightBars, array<float> prices, array<bool> visibility, array<color> colors, array<int> transparencies, array<int> widths, array<string> styles) =>
+    var array<bool> cachedInit = array.new_bool(CHART_LINE_SLOTS, false)
+    var array<int> cachedLeftBars = array.new_int(CHART_LINE_SLOTS, 0)
+    var array<int> cachedRightBars = array.new_int(CHART_LINE_SLOTS, 0)
+    var array<float> cachedPrices = array.new_float(CHART_LINE_SLOTS, na)
+    var array<bool> cachedVisibility = array.new_bool(CHART_LINE_SLOTS, false)
+    var array<color> cachedColors = array.new_color(CHART_LINE_SLOTS, color.black)
+    var array<int> cachedTransparencies = array.new_int(CHART_LINE_SLOTS, 100)
+    var array<int> cachedWidths = array.new_int(CHART_LINE_SLOTS, 1)
+    var array<string> cachedStyles = array.new_string(CHART_LINE_SLOTS, STYLE_SOLID)
     bool planComplete = array.size(lineHandles) == CHART_LINE_SLOTS and array.size(leftBars) == CHART_LINE_SLOTS and array.size(rightBars) == CHART_LINE_SLOTS and array.size(prices) == CHART_LINE_SLOTS and array.size(visibility) == CHART_LINE_SLOTS and array.size(colors) == CHART_LINE_SLOTS and array.size(transparencies) == CHART_LINE_SLOTS and array.size(widths) == CHART_LINE_SLOTS and array.size(styles) == CHART_LINE_SLOTS
     if planComplete
         for slotIndex = 0 to CHART_LINE_SLOTS - 1
-            f_update_line(array.get(lineHandles, slotIndex), array.get(leftBars, slotIndex), array.get(rightBars, slotIndex), array.get(prices, slotIndex), array.get(visibility, slotIndex), array.get(colors, slotIndex), array.get(transparencies, slotIndex), array.get(widths, slotIndex), array.get(styles, slotIndex))
+            bool slotInitialized = array.get(cachedInit, slotIndex)
+            int leftBar = array.get(leftBars, slotIndex)
+            int rightBar = array.get(rightBars, slotIndex)
+            float levelPrice = array.get(prices, slotIndex)
+            bool visible = array.get(visibility, slotIndex)
+            color baseColor = array.get(colors, slotIndex)
+            int transparency = array.get(transparencies, slotIndex)
+            int lineWidth = array.get(widths, slotIndex)
+            string selectedStyle = array.get(styles, slotIndex)
+            bool wasVisible = array.get(cachedVisibility, slotIndex)
+            float prevPrice = array.get(cachedPrices, slotIndex)
+            bool priceChanged = na(levelPrice) != na(prevPrice) or (not na(levelPrice) and levelPrice != prevPrice)
+            bool needsUpdate = not slotInitialized or visible != wasVisible or (visible and (leftBar != array.get(cachedLeftBars, slotIndex) or rightBar != array.get(cachedRightBars, slotIndex) or priceChanged or baseColor != array.get(cachedColors, slotIndex) or transparency != array.get(cachedTransparencies, slotIndex) or lineWidth != array.get(cachedWidths, slotIndex) or selectedStyle != array.get(cachedStyles, slotIndex)))
+            if needsUpdate
+                f_update_line(array.get(lineHandles, slotIndex), leftBar, rightBar, levelPrice, visible, baseColor, transparency, lineWidth, selectedStyle)
+                array.set(cachedInit, slotIndex, true)
+                array.set(cachedLeftBars, slotIndex, leftBar)
+                array.set(cachedRightBars, slotIndex, rightBar)
+                array.set(cachedPrices, slotIndex, levelPrice)
+                array.set(cachedVisibility, slotIndex, visible)
+                array.set(cachedColors, slotIndex, baseColor)
+                array.set(cachedTransparencies, slotIndex, transparency)
+                array.set(cachedWidths, slotIndex, lineWidth)
+                array.set(cachedStyles, slotIndex, selectedStyle)
 f_label_family(int slot) =>
     slot == 0 ? 0 : slot < 21 ? 1 : slot < 41 ? 2 : slot < 61 ? 3 : slot < 63 ? 4 : 5
 f_label_magnitude(int slot) =>
@@ -1147,15 +1227,21 @@ f_resolve_label_visibility(array<bool> visibility, array<float> prices, array<bo
         bool familyEnabled = family == 2 ? vix1dLabels : family == 3 ? vixLabels : family >= 4 ? referenceLabels : true
         bool keyCandidate = family == 0 or family >= 4 or magnitude == 1.00 or magnitude == 2.00 or magnitude == 3.00
         array.push(visibility, content != LABEL_NONE and array.get(lineVisibility, slot) and not na(array.get(prices, slot)) and familyEnabled and f_label_density_candidate(density, keyCandidate))
-    if density == LABEL_DENSITY_NEAREST
-        [first, second] = f_label_nearest_pair(prices, visibility, currentPrice, tickSize)
-        for slot = 0 to CHART_LINE_SLOTS - 1
-            array.set(visibility, slot, array.get(visibility, slot) and (slot == first or slot == second))
-    for slot = 0 to CHART_LINE_SLOTS - 1
-        if array.get(visibility, slot)
-            for other = 0 to CHART_LINE_SLOTS - 1
-                if other != slot and array.get(visibility, other) and f_label_lane(slot) == f_label_lane(other) and f_label_tick(array.get(prices, slot), tickSize) == f_label_tick(array.get(prices, other), tickSize) and f_label_priority(other, slot, prices)
-                    array.set(visibility, slot, false)
+    if content != LABEL_NONE
+        if density == LABEL_DENSITY_NEAREST
+            [first, second] = f_label_nearest_pair(prices, visibility, currentPrice, tickSize)
+            for slot = 0 to CHART_LINE_SLOTS - 1
+                array.set(visibility, slot, array.get(visibility, slot) and (slot == first or slot == second))
+        for slot = 0 to CHART_LINE_SLOTS - 2
+            if array.get(visibility, slot)
+                float slotTick = f_label_tick(array.get(prices, slot), tickSize)
+                for other = slot + 1 to CHART_LINE_SLOTS - 1
+                    if array.get(visibility, other) and f_label_tick(array.get(prices, other), tickSize) == slotTick and f_label_lane(slot) == f_label_lane(other)
+                        if f_label_priority(other, slot, prices)
+                            array.set(visibility, slot, false)
+                            break
+                        else
+                            array.set(visibility, other, false)
 f_label_points(float value) =>
     na(value) ? "—" : f_signed(math.abs(value) < 0.005 ? 0.0 : value, "0.00") + " pt"
 f_label_name(int slot) =>
@@ -1188,23 +1274,62 @@ f_label_tooltip(int slot, float price, float anchorPrice, float currentPrice, st
         result += "\nDistance from Anchor: " + f_label_points(price - anchorPrice) + "\nCurrent-price delta: " + f_label_points(price - currentPrice)
     result
 f_apply_label_plan(array<label> handles, array<float> prices, array<bool> visibility, int baseBar, float anchorPrice, float currentPrice, float tickSize, string anchorSource, string content, string selectedSize, bool showDelta, color primaryText, color mutedText) =>
-    [first, second] = f_label_nearest_pair(prices, visibility, currentPrice, tickSize)
+    var array<bool> cachedInit = array.new_bool(CHART_LINE_SLOTS, false)
+    var array<bool> cachedVisible = array.new_bool(CHART_LINE_SLOTS, false)
+    var array<int> cachedX = array.new_int(CHART_LINE_SLOTS, 0)
+    var array<float> cachedY = array.new_float(CHART_LINE_SLOTS, na)
+    var array<float> cachedAnchor = array.new_float(CHART_LINE_SLOTS, na)
+    var array<string> cachedAnchorSrc = array.new_string(CHART_LINE_SLOTS, "")
+    var array<string> cachedSize = array.new_string(CHART_LINE_SLOTS, "")
+    var array<color> cachedTextColor = array.new_color(CHART_LINE_SLOTS, color.black)
+    var array<string> cachedText = array.new_string(CHART_LINE_SLOTS, "")
+    var array<string> cachedDeltaKey = array.new_string(CHART_LINE_SLOTS, "")
+    int first = -1
+    int second = -1
+    if showDelta
+        [nearestFirst, nearestSecond] = f_label_nearest_pair(prices, visibility, currentPrice, tickSize)
+        first := nearestFirst
+        second := nearestSecond
     for slot = 0 to CHART_LINE_SLOTS - 1
-        label handle = array.get(handles, slot)
         float price = array.get(prices, slot)
         bool visible = array.get(visibility, slot) and not na(price)
-        string labelText = visible ? f_label_content(slot, price, anchorPrice, content) : ""
-        if visible and showDelta and (slot == first or slot == second)
-            labelText += " · ΔPx " + f_label_points(price - currentPrice)
-        label.set_xy(handle, baseBar + f_label_lane(slot), na(price) ? currentPrice : price)
-        label.set_yloc(handle, yloc.price)
-        label.set_style(handle, label.style_none)
-        label.set_textalign(handle, text.align_left)
-        label.set_size(handle, f_text_size(selectedSize))
-        label.set_color(handle, color.new(color.black, 100))
-        label.set_textcolor(handle, visible ? (slot >= 61 ? mutedText : primaryText) : color.new(primaryText, 100))
-        label.set_text(handle, labelText)
-        label.set_tooltip(handle, visible ? f_label_tooltip(slot, price, anchorPrice, currentPrice, anchorSource) : "")
+        bool slotInitialized = array.get(cachedInit, slot)
+        bool wasVisible = array.get(cachedVisible, slot)
+        if visible or not slotInitialized or wasVisible
+            label handle = array.get(handles, slot)
+            string deltaPoints = visible and slot > 0 and slot < 61 ? f_label_points(price - currentPrice) : ""
+            string labelText = visible ? f_label_content(slot, price, anchorPrice, content) : ""
+            if visible and showDelta and (slot == first or slot == second)
+                labelText += " · ΔPx " + deltaPoints
+            int targetX = baseBar + f_label_lane(slot)
+            float targetY = na(price) ? currentPrice : price
+            color targetTextColor = visible ? (slot >= 61 ? mutedText : primaryText) : color.new(primaryText, 100)
+            float prevY = array.get(cachedY, slot)
+            float prevAnchor = array.get(cachedAnchor, slot)
+            bool yChanged = na(targetY) != na(prevY) or (not na(targetY) and targetY != prevY)
+            bool anchorChanged = na(anchorPrice) != na(prevAnchor) or (not na(anchorPrice) and anchorPrice != prevAnchor)
+            bool needsUpdate = not slotInitialized or visible != wasVisible or (visible and (targetX != array.get(cachedX, slot) or yChanged or anchorChanged or anchorSource != array.get(cachedAnchorSrc, slot) or selectedSize != array.get(cachedSize, slot) or targetTextColor != array.get(cachedTextColor, slot) or labelText != array.get(cachedText, slot) or deltaPoints != array.get(cachedDeltaKey, slot)))
+            if needsUpdate
+                label.set_xy(handle, baseBar + f_label_lane(slot), na(price) ? currentPrice : price)
+                if not slotInitialized
+                    label.set_yloc(handle, yloc.price)
+                    label.set_style(handle, label.style_none)
+                    label.set_textalign(handle, text.align_left)
+                    label.set_color(handle, color.new(color.black, 100))
+                label.set_size(handle, f_text_size(selectedSize))
+                label.set_textcolor(handle, targetTextColor)
+                label.set_text(handle, labelText)
+                label.set_tooltip(handle, visible ? f_label_tooltip(slot, price, anchorPrice, currentPrice, anchorSource) : "")
+                array.set(cachedInit, slot, true)
+                array.set(cachedVisible, slot, visible)
+                array.set(cachedX, slot, targetX)
+                array.set(cachedY, slot, targetY)
+                array.set(cachedAnchor, slot, anchorPrice)
+                array.set(cachedAnchorSrc, slot, anchorSource)
+                array.set(cachedSize, slot, selectedSize)
+                array.set(cachedTextColor, slot, targetTextColor)
+                array.set(cachedText, slot, labelText)
+                array.set(cachedDeltaKey, slot, deltaPoints)
 f_update_zone(box zoneBox, int leftBar, int rightBar, float topPrice, float bottomPrice, bool visible, color baseColor, int transparency) =>
     float safeTop = topPrice
     float safeBottom = bottomPrice
@@ -1247,10 +1372,41 @@ f_zone_plan_set(array<int> leftBars, array<int> rightBars, array<float> topPrice
         array.set(colors, slotIndex, baseColor)
         array.set(transparencies, slotIndex, transparency)
 f_apply_zone_plan(array<box> zoneHandles, array<int> leftBars, array<int> rightBars, array<float> topPrices, array<float> bottomPrices, array<bool> visibility, array<color> colors, array<int> transparencies) =>
+    var array<bool> cachedInit = array.new_bool(CHART_ZONE_SLOTS, false)
+    var array<int> cachedLeftBars = array.new_int(CHART_ZONE_SLOTS, 0)
+    var array<int> cachedRightBars = array.new_int(CHART_ZONE_SLOTS, 0)
+    var array<float> cachedTops = array.new_float(CHART_ZONE_SLOTS, na)
+    var array<float> cachedBottoms = array.new_float(CHART_ZONE_SLOTS, na)
+    var array<bool> cachedVisibility = array.new_bool(CHART_ZONE_SLOTS, false)
+    var array<color> cachedColors = array.new_color(CHART_ZONE_SLOTS, color.black)
+    var array<int> cachedTransparencies = array.new_int(CHART_ZONE_SLOTS, 100)
     bool planComplete = array.size(zoneHandles) == CHART_ZONE_SLOTS and array.size(leftBars) == CHART_ZONE_SLOTS and array.size(rightBars) == CHART_ZONE_SLOTS and array.size(topPrices) == CHART_ZONE_SLOTS and array.size(bottomPrices) == CHART_ZONE_SLOTS and array.size(visibility) == CHART_ZONE_SLOTS and array.size(colors) == CHART_ZONE_SLOTS and array.size(transparencies) == CHART_ZONE_SLOTS
     if planComplete
         for slotIndex = 0 to CHART_ZONE_SLOTS - 1
-            f_update_zone(array.get(zoneHandles, slotIndex), array.get(leftBars, slotIndex), array.get(rightBars, slotIndex), array.get(topPrices, slotIndex), array.get(bottomPrices, slotIndex), array.get(visibility, slotIndex), array.get(colors, slotIndex), array.get(transparencies, slotIndex))
+            bool slotInitialized = array.get(cachedInit, slotIndex)
+            int leftBar = array.get(leftBars, slotIndex)
+            int rightBar = array.get(rightBars, slotIndex)
+            float topPrice = array.get(topPrices, slotIndex)
+            float bottomPrice = array.get(bottomPrices, slotIndex)
+            bool visible = array.get(visibility, slotIndex)
+            color baseColor = array.get(colors, slotIndex)
+            int transparency = array.get(transparencies, slotIndex)
+            bool wasVisible = array.get(cachedVisibility, slotIndex)
+            float prevTop = array.get(cachedTops, slotIndex)
+            float prevBottom = array.get(cachedBottoms, slotIndex)
+            bool topChanged = na(topPrice) != na(prevTop) or (not na(topPrice) and topPrice != prevTop)
+            bool bottomChanged = na(bottomPrice) != na(prevBottom) or (not na(bottomPrice) and bottomPrice != prevBottom)
+            bool needsUpdate = not slotInitialized or visible != wasVisible or (visible and (leftBar != array.get(cachedLeftBars, slotIndex) or rightBar != array.get(cachedRightBars, slotIndex) or topChanged or bottomChanged or baseColor != array.get(cachedColors, slotIndex) or transparency != array.get(cachedTransparencies, slotIndex)))
+            if needsUpdate
+                f_update_zone(array.get(zoneHandles, slotIndex), leftBar, rightBar, topPrice, bottomPrice, visible, baseColor, transparency)
+                array.set(cachedInit, slotIndex, true)
+                array.set(cachedLeftBars, slotIndex, leftBar)
+                array.set(cachedRightBars, slotIndex, rightBar)
+                array.set(cachedTops, slotIndex, topPrice)
+                array.set(cachedBottoms, slotIndex, bottomPrice)
+                array.set(cachedVisibility, slotIndex, visible)
+                array.set(cachedColors, slotIndex, baseColor)
+                array.set(cachedTransparencies, slotIndex, transparency)
 f_calendar_dte(int expirationDateKey, int referenceDateKey, string timezoneValue) =>
     int result = na
     if not na(expirationDateKey) and not na(referenceDateKey)
@@ -1263,6 +1419,27 @@ f_calendar_dte(int expirationDateKey, int referenceDateKey, string timezoneValue
         int expirationTimestamp = timestamp(timezoneValue, expirationYear, expirationMonth, expirationDay, 12, 0)
         int referenceTimestamp = timestamp(timezoneValue, referenceYear, referenceMonth, referenceDay, 12, 0)
         result := int(math.round((expirationTimestamp - referenceTimestamp) / 86400000.0))
+    result
+f_next_weekday_date_key(int dateKey, string timezoneValue) =>
+    int result = na
+    if not na(dateKey)
+        int baseYear = int(math.floor(dateKey / 10000))
+        int baseMonth = int(math.floor((dateKey % 10000) / 100))
+        int baseDay = dateKey % 100
+        int noonTimestamp = timestamp(timezoneValue, baseYear, baseMonth, baseDay, 12, 0)
+        int dayOfWeek = dayofweek(noonTimestamp, timezoneValue)
+        int addDays = dayOfWeek == dayofweek.friday ? 3 : dayOfWeek == dayofweek.saturday ? 2 : 1
+        result := f_date_key(noonTimestamp + addDays * 86400000, timezoneValue)
+    result
+f_format_date_key(int dateKey) =>
+    string result = ""
+    if not na(dateKey)
+        int dateYear = int(math.floor(dateKey / 10000))
+        int dateMonth = int(math.floor((dateKey % 10000) / 100))
+        int dateDay = dateKey % 100
+        string monthText = dateMonth < 10 ? "0" + str.tostring(dateMonth) : str.tostring(dateMonth)
+        string dayText = dateDay < 10 ? "0" + str.tostring(dateDay) : str.tostring(dateDay)
+        result := str.tostring(dateYear) + "-" + monthText + "-" + dayText
     result
 f_compact_anchor_source(string sourceValue) =>
     string result = "Unavailable"
@@ -1341,26 +1518,28 @@ f_dashboard_component_context(string atmAvailability, string vix1dAvailability, 
         if firstAssigned
             result := f_dashboard_join(result, vixToken, " · ")
     result
-f_dashboard_sigma_side(bool upperSide, float magnitude, bool atmEnabled, bool atmValid, float anchorValue, float atmUpperPoints, float atmLowerPoints, bool vix1dEnabled, bool vix1dValid, float vix1dPoints, bool vixEnabled, bool vixValid, float vixPoints) =>
+f_dashboard_sigma_side(bool upperSide, float magnitude, bool atmEnabled, bool atmValid, float anchorValue, float atmUpperPoints, float atmLowerPoints, bool vix1dEnabled, bool vix1dValid, float vix1dPoints, bool vixEnabled, bool vixValid, float vixPoints, bool useLogNormal = false) =>
     string result = ""
     if atmEnabled and atmValid
-        float atmPrice = upperSide ? anchorValue + atmUpperPoints * magnitude : anchorValue - atmLowerPoints * magnitude
+        float atmPrice = f_sigma_level_price(anchorValue, upperSide ? atmUpperPoints : atmLowerPoints, magnitude, upperSide, useLogNormal)
         result := f_dashboard_join(result, "ATM " + f_number(atmPrice, "0.00"), "\n")
     if vix1dEnabled and vix1dValid
-        float vix1dPrice = upperSide ? anchorValue + vix1dPoints * magnitude : anchorValue - vix1dPoints * magnitude
+        float vix1dPrice = f_sigma_level_price(anchorValue, vix1dPoints, magnitude, upperSide, useLogNormal)
         result := f_dashboard_join(result, "1D " + f_number(vix1dPrice, "0.00"), "\n")
     if vixEnabled and vixValid
-        float vixPrice = upperSide ? anchorValue + vixPoints * magnitude : anchorValue - vixPoints * magnitude
+        float vixPrice = f_sigma_level_price(anchorValue, vixPoints, magnitude, upperSide, useLogNormal)
         result := f_dashboard_join(result, "VIX " + f_number(vixPrice, "0.00"), "\n")
     result
 f_dashboard_diagnostic_validation_owned(string diagnosticCode) =>
-    diagnosticCode == DIAG_CHART_NON_STANDARD or diagnosticCode == DIAG_ANCHOR_TIMEFRAME_UNSUPPORTED or diagnosticCode == DIAG_NO_MAP_SELECTED or diagnosticCode == DIAG_WAIT_RTH_CLOSE or diagnosticCode == DIAG_ANCHOR_INVALID or diagnosticCode == DIAG_ATM_IV_INVALID or diagnosticCode == DIAG_EXPIRATION_MISSING or diagnosticCode == DIAG_EXPIRATION_INVALID or diagnosticCode == DIAG_STRIKE_REFERENCE_MISSING or diagnosticCode == DIAG_STRIKE_DISTANCE_EXCEEDED or diagnosticCode == DIAG_ATTESTATION_EXPIRATION_MISSING or diagnosticCode == DIAG_ATTESTATION_CAPTURE_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_CAPTURE_TIME_FUTURE or diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH
+    diagnosticCode == DIAG_CHART_NON_STANDARD or diagnosticCode == DIAG_ANCHOR_TIMEFRAME_UNSUPPORTED or diagnosticCode == DIAG_NO_MAP_SELECTED or diagnosticCode == DIAG_WAIT_RTH_CLOSE or diagnosticCode == DIAG_ANCHOR_INVALID or diagnosticCode == DIAG_ATM_IV_INVALID or diagnosticCode == DIAG_EXPIRATION_MISSING or diagnosticCode == DIAG_EXPIRATION_INVALID or diagnosticCode == DIAG_STRIKE_REFERENCE_MISSING or diagnosticCode == DIAG_STRIKE_DISTANCE_EXCEEDED or diagnosticCode == DIAG_ATTESTATION_EXPIRATION_MISSING or diagnosticCode == DIAG_ATTESTATION_CAPTURE_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_CAPTURE_TIME_FUTURE or diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH or diagnosticCode == DIAG_ANCHOR_CAPTURE_DRIFT or diagnosticCode == DIAG_INTRADAY_RTH_ALIGNMENT
 f_dashboard_diagnostic_disclosure(string diagnosticCode) =>
-    diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_AUTO_FEED_BEST_EFFORT or diagnosticCode == DIAG_BENCHMARK_CONTEXT_ONLY
+    diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_INTRADAY_RTH_ALIGNMENT or diagnosticCode == DIAG_AUTO_FEED_BEST_EFFORT or diagnosticCode == DIAG_BENCHMARK_CONTEXT_ONLY
 f_dashboard_diagnostic_info_context(string diagnosticCode) =>
     string result = "Informational disclosure"
     if diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE
         result := "IV age is BAR-RELATIVE"
+    else if diagnosticCode == DIAG_INTRADAY_RTH_ALIGNMENT
+        result := "0DTE intraday RTH time-decay reference"
     else if diagnosticCode == DIAG_AUTO_FEED_BEST_EFFORT
         result := "Feed timing is best effort"
     else if diagnosticCode == DIAG_BENCHMARK_CONTEXT_ONLY
@@ -1418,6 +1597,28 @@ f_dashboard_plan_add(array<string> rowKinds, array<string> rowFields, array<stri
         array.set(rowContexts, guardIndex, "Configuration must not be published.")
         array.set(rowRoles, guardIndex, AGGREGATE_INVALID)
     added
+f_dashboard_plan_changed(array<string> rowKinds, array<string> rowFields, array<string> rowValues, array<string> rowContexts, array<string> rowRoles, array<string> cachedKinds, array<string> cachedFields, array<string> cachedValues, array<string> cachedContexts, array<string> cachedRoles, string styleKey, string cachedStyleKey) =>
+    int rowCount = array.size(rowKinds)
+    bool changed = styleKey != cachedStyleKey or rowCount != array.size(cachedKinds)
+    if not changed and rowCount > 0
+        for checkIndex = 0 to rowCount - 1
+            if array.get(rowKinds, checkIndex) != array.get(cachedKinds, checkIndex) or array.get(rowFields, checkIndex) != array.get(cachedFields, checkIndex) or array.get(rowValues, checkIndex) != array.get(cachedValues, checkIndex) or array.get(rowContexts, checkIndex) != array.get(cachedContexts, checkIndex) or array.get(rowRoles, checkIndex) != array.get(cachedRoles, checkIndex)
+                changed := true
+                break
+    if changed
+        array.clear(cachedKinds)
+        array.clear(cachedFields)
+        array.clear(cachedValues)
+        array.clear(cachedContexts)
+        array.clear(cachedRoles)
+        if rowCount > 0
+            for copyIndex = 0 to rowCount - 1
+                array.push(cachedKinds, array.get(rowKinds, copyIndex))
+                array.push(cachedFields, array.get(rowFields, copyIndex))
+                array.push(cachedValues, array.get(rowValues, copyIndex))
+                array.push(cachedContexts, array.get(rowContexts, copyIndex))
+                array.push(cachedRoles, array.get(rowRoles, copyIndex))
+    changed
 f_dashboard_fact_reset(array<string> factSections, array<string> factKinds, array<string> factFields, array<string> factValues, array<string> factContexts, array<string> factRoles, array<string> factCodes) =>
     array.clear(factSections)
     array.clear(factKinds)
@@ -1447,14 +1648,14 @@ f_dashboard_fact_count(array<string> factSections, array<string> factKinds, arra
     result := math.min(result, array.size(factRoles))
     result := math.min(result, array.size(factCodes))
     result
-f_dashboard_diagnostic_fact_add(array<string> factSections, array<string> factKinds, array<string> factFields, array<string> factValues, array<string> factContexts, array<string> factRoles, array<string> factCodes, bool active, string diagnosticCode, float captureAge, int captureLimit, float divergenceValue, float divergenceLimit) =>
+f_dashboard_diagnostic_fact_add(array<string> factSections, array<string> factKinds, array<string> factFields, array<string> factValues, array<string> factContexts, array<string> factRoles, array<string> factCodes, bool active, string diagnosticCode, float captureAge, int captureLimit, float divergenceValue, float divergenceLimit, float driftPct = na, float driftLimitPct = na, float rthRemainingMinutes = na, float rthSqrtScale = na) =>
     bool added = false
     if active
         string diagnosticSection = f_dashboard_diagnostic_validation_owned(diagnosticCode) ? DASH_SECTION_DIAGNOSTIC_VALIDATION : DASH_SECTION_DIAGNOSTIC_TECHNICAL
         string diagnosticSeverity = f_diagnostic_severity(diagnosticCode)
         string diagnosticRole = f_diagnostic_action(diagnosticCode) == ACTION_WAIT ? AGGREGATE_WAITING : diagnosticSeverity
         string diagnosticField = f_state_symbol(diagnosticRole) + " " + diagnosticCode
-        added := f_dashboard_fact_add(factSections, factKinds, factFields, factValues, factContexts, factRoles, factCodes, diagnosticSection, DASH_ROW_DIAGNOSTIC, diagnosticField, f_diagnostic_message(diagnosticCode, captureAge, captureLimit, divergenceValue, divergenceLimit), f_diagnostic_effect(diagnosticCode), diagnosticRole, diagnosticCode)
+        added := f_dashboard_fact_add(factSections, factKinds, factFields, factValues, factContexts, factRoles, factCodes, diagnosticSection, DASH_ROW_DIAGNOSTIC, diagnosticField, f_diagnostic_message(diagnosticCode, captureAge, captureLimit, divergenceValue, divergenceLimit, driftPct, driftLimitPct, rthRemainingMinutes, rthSqrtScale), f_diagnostic_effect(diagnosticCode), diagnosticRole, diagnosticCode)
     added
 f_dashboard_plan_section(array<string> rowKinds, array<string> rowFields, array<string> rowValues, array<string> rowContexts, array<string> rowRoles, array<string> factSections, array<string> factKinds, array<string> factFields, array<string> factValues, array<string> factContexts, array<string> factRoles, array<string> factCodes, string primarySection, string secondarySection, string sectionName, string sectionValue, string sectionContext, int rowLimit) =>
     int factCount = f_dashboard_fact_count(factSections, factKinds, factFields, factValues, factContexts, factRoles, factCodes)
@@ -1495,7 +1696,8 @@ f_dashboard_plan_diagnostics(array<string> rowKinds, array<string> rowFields, ar
                 if visibleFact
                     if f_dashboard_diagnostic_disclosure(factCode)
                         infoCodes := f_dashboard_join(infoCodes, factCode, " · ")
-                        infoContexts := f_dashboard_join(infoContexts, f_dashboard_diagnostic_info_context(factCode), " · ")
+                        string disclosureContext = factCode == DIAG_INTRADAY_RTH_ALIGNMENT ? str.replace(array.get(factValues, factIndex), "INFO · ", "", 0) : f_dashboard_diagnostic_info_context(factCode)
+                        infoContexts := f_dashboard_join(infoContexts, disclosureContext, " · ")
                     else
                         if not sectionAdded
                             f_dashboard_plan_add(rowKinds, rowFields, rowValues, rowContexts, rowRoles, DASH_ROW_SECTION, "DIAGNOSTICS", "", "", DASH_ROLE_NEUTRAL, rowLimit)
@@ -1628,20 +1830,23 @@ f_dashboard_paint_plan(table tableId, array<string> rowKinds, array<string> rowF
                 string rowValue = array.get(rowValues, rowIndex)
                 string rowContext = array.get(rowContexts, rowIndex)
                 string rowRole = array.get(rowRoles, rowIndex)
-                color statusBackground = f_dashboard_status_background(rowRole, selectedTheme)
-                color statusText = f_dashboard_status_text(rowRole, selectedTheme)
-                if rowKind == DASH_ROW_HEADER
-                    table.cell(tableId, 0, rowIndex, rowField, text_color = headerText, text_size = headerSize, text_halign = text.align_left, text_valign = text.align_center, text_formatting = text.format_bold, bgcolor = headerBackground)
-                    table.cell(tableId, 2, rowIndex, rowValue, text_color = statusText, text_size = headerSize, text_halign = text.align_center, text_valign = text.align_center, text_formatting = text.format_bold, bgcolor = statusBackground)
-                else if rowKind == DASH_ROW_SECTION
+                if rowKind == DASH_ROW_SECTION
                     table.cell(tableId, 0, rowIndex, rowField, text_color = headerText, text_size = headerSize, text_halign = text.align_left, text_valign = text.align_center, text_formatting = text.format_bold, bgcolor = sectionBackground)
                     table.cell(tableId, 1, rowIndex, rowValue, text_color = headerText, text_size = headerSize, text_halign = text.align_right, text_valign = text.align_center, text_formatting = text.format_bold, bgcolor = sectionBackground)
                     table.cell(tableId, 2, rowIndex, rowContext, text_color = headerText, text_size = headerSize, text_halign = text.align_right, text_valign = text.align_center, text_formatting = text.format_bold, bgcolor = sectionBackground)
+                else if rowKind == DASH_ROW_HEADER
+                    color statusBackground = f_dashboard_status_background(rowRole, selectedTheme)
+                    color statusText = f_dashboard_status_text(rowRole, selectedTheme)
+                    table.cell(tableId, 0, rowIndex, rowField, text_color = headerText, text_size = headerSize, text_halign = text.align_left, text_valign = text.align_center, text_formatting = text.format_bold, bgcolor = headerBackground)
+                    table.cell(tableId, 2, rowIndex, rowValue, text_color = statusText, text_size = headerSize, text_halign = text.align_center, text_valign = text.align_center, text_formatting = text.format_bold, bgcolor = statusBackground)
                 else
                     bool diagnosticRow = rowKind == DASH_ROW_DIAGNOSTIC
                     bool statusRow = rowKind == DASH_ROW_STATUS or rowKind == DASH_ROW_COMPONENT or diagnosticRow or rowKind == DASH_ROW_LAYOUT_ERROR
-                    color fieldBackground = statusRow ? statusBackground : surfaceBackground
-                    color fieldText = statusRow ? statusText : selectedMutedText
+                    color fieldBackground = surfaceBackground
+                    color fieldText = selectedMutedText
+                    if statusRow
+                        fieldBackground := f_dashboard_status_background(rowRole, selectedTheme)
+                        fieldText := f_dashboard_status_text(rowRole, selectedTheme)
                     string fieldSize = statusRow ? headerSize : bodySize
                     bool pairedRow = rowKind == DASH_ROW_SIGMA or rowKind == DASH_ROW_REFERENCE
                     string valueAlignment = rowKind == DASH_ROW_METRIC or pairedRow ? text.align_right : text.align_left
@@ -1654,14 +1859,18 @@ string mapMode = input.string(MAP_CURRENT, "Session Map", options = [MAP_CURRENT
 string anchorMode = input.string(ANCHOR_AUTO, "Anchor Source", options = [ANCHOR_AUTO, ANCHOR_MANUAL], inline = INLINE_ANCHOR, group = GROUP_QUICK, tooltip = "Automatic follows Session Map. Manual uses the price entered beside it.", display = display.none)
 bool usingManualAnchor = anchorMode == ANCHOR_MANUAL
 float manualAnchorPrice = input.float(0.0, "Manual Anchor", minval = 0.0, step = 0.01, inline = INLINE_ANCHOR, group = GROUP_QUICK, tooltip = "Select Automatic RTH Close or Manual Price. A Manual Anchor of zero is invalid and no level is calculated.", active = usingManualAnchor, display = display.none)
-string ivCalculationMethod = input.string(METHOD_DIRECT, "ATM IV Input Method", options = [METHOD_DIRECT, METHOD_ANNUAL], group = GROUP_QUICK, tooltip = "Select the units supplied by your broker. Annualized IV is converted with the configured trading-day basis.", display = display.none)
+string ivCalculationMethod = input.string(METHOD_DIRECT, "ATM IV Input Method", options = [METHOD_DIRECT, METHOD_ANNUAL, METHOD_STRADDLE], inline = INLINE_IV_METHOD, group = GROUP_QUICK, tooltip = "Select broker IV units or enter an ATM straddle mid price in index points (1σ = Straddle × sqrt(π/2)).", display = display.none)
 bool usingDirectInputMethod = ivCalculationMethod == METHOD_DIRECT
 bool usingAnnualizedInputMethod = ivCalculationMethod == METHOD_ANNUAL
+bool usingStraddleInputMethod = ivCalculationMethod == METHOD_STRADDLE
+float atmStraddleMidPts = input.float(0.0, "ATM Straddle Mid (pts)", minval = 0.0, step = 0.05, inline = INLINE_IV_METHOD, group = GROUP_QUICK, tooltip = "Combined ATM Call + Put mid price in points for the selected expiration. Converted to symmetric 1σ = Straddle × sqrt(π/2) without day-count distortion; zero is invalid.", active = usingStraddleInputMethod, display = display.none)
 float callDailyIvPct = input.float(0.0, "Call Daily IV (%)", minval = 0.0, step = 0.0001, inline = INLINE_DAILY_IV, group = GROUP_QUICK, tooltip = "Daily Call IV from the selected ATM contract. Call and Put must use the same strike, expiration, and capture time.", active = usingDirectInputMethod, display = display.none)
 float putDailyIvPct = input.float(0.0, "Put Daily IV (%)", minval = 0.0, step = 0.0001, inline = INLINE_DAILY_IV, group = GROUP_QUICK, tooltip = "Daily Call and Put IV from the same ATM strike, expiration, and capture time. Values remain manual until replaced by the user.", active = usingDirectInputMethod, display = display.none)
 float callAnnualIvPct = input.float(0.0, "Call Annualized IV (%)", minval = 0.0, step = 0.01, inline = INLINE_ANNUAL_IV, group = GROUP_QUICK, tooltip = "Annualized Call IV. The indicator converts each leg to daily IV before averaging.", active = usingAnnualizedInputMethod, display = display.none)
 float putAnnualIvPct = input.float(0.0, "Put Annualized IV (%)", minval = 0.0, step = 0.01, inline = INLINE_ANNUAL_IV, group = GROUP_QUICK, tooltip = "Annualized Call and Put IV from the same ATM strike, expiration, and capture time. Each leg is divided by the configured square-root trading-day basis.", active = usingAnnualizedInputMethod, display = display.none)
-string expirationLabel = input.string("", "Option Expiration (YYYY-MM-DD)", group = GROUP_QUICK, tooltip = "Expiration belonging to the entered IV. Pine validates the calendar format and date relationship but cannot query the option chain or exchange holiday rules.", display = display.none)
+string expirationMode = input.string(EXPIRATION_MODE_CUSTOM, "Expiration Preset", options = [EXPIRATION_MODE_CUSTOM, EXPIRATION_MODE_0DTE, EXPIRATION_MODE_1DTE], inline = INLINE_EXPIRATION, group = GROUP_QUICK, tooltip = "Choose Custom YYYY-MM-DD or quick 0DTE/1DTE weekday presets. Weekdays skip Saturday/Sunday; use Custom on exchange holidays.", display = display.none)
+bool usingCustomExpiration = expirationMode == EXPIRATION_MODE_CUSTOM
+string expirationLabel = input.string("", "Option Expiration (YYYY-MM-DD)", inline = INLINE_EXPIRATION, group = GROUP_QUICK, tooltip = "Expiration belonging to the entered IV or straddle. Pine validates the calendar format and date relationship but cannot query the option chain or exchange holiday rules.", active = usingCustomExpiration, display = display.none)
 string ivSnapshotReferenceMode = input.string(SNAPSHOT_REFERENCE_MANUAL, "Strike Validation Reference", options = [SNAPSHOT_REFERENCE_MANUAL, SNAPSHOT_REFERENCE_ANCHOR], group = GROUP_QUICK, tooltip = "Select the price used only to validate ATM-strike distance. Anchor is an explicit convenience and is never an automatic fallback.", display = display.none)
 bool usingCapturedUnderlyingReference = ivSnapshotReferenceMode == SNAPSHOT_REFERENCE_MANUAL
 float atmStrike = input.float(0.0, "ATM Strike", minval = 0.0, step = 0.01, inline = INLINE_CONTRACT, group = GROUP_QUICK, tooltip = "Strike used for both entered IV values. Zero means not provided and does not change the volatility calculation.", display = display.none)
@@ -1681,7 +1890,8 @@ bool customDashboardReferences = input.bool(true, "Custom · Reference Levels", 
 bool customDashboardValidation = input.bool(true, "Custom · Validation", inline = INLINE_CUSTOM_3, group = GROUP_DASHBOARD, tooltip = "Include per-component validation results.", active = customDashboardActive, display = display.none)
 bool customDashboardDiagnostics = input.bool(false, "Custom · Diagnostics", inline = INLINE_CUSTOM_3, group = GROUP_DASHBOARD, tooltip = "Include feed timing, source alignment, and comparison diagnostics.", active = customDashboardActive, display = display.none)
 bool showAtmMap = input.bool(true, "Show ATM Sigma Map", group = GROUP_SIGMA, tooltip = "Show the expiration-specific ATM IV map when its Anchor and IV inputs are valid.", display = display.none)
-string atmMapShape = input.string(ATM_SHAPE_SYMMETRIC, "Sigma Symmetry", options = [ATM_SHAPE_SYMMETRIC, ATM_SHAPE_ASYMMETRIC], group = GROUP_SIGMA, tooltip = "Symmetric uses mean IV on both sides. Asymmetric uses Call IV above and Put IV below; it is not an exact probability distribution.", active = showAtmMap, display = display.none)
+bool atmShapeInputActive = showAtmMap and not usingStraddleInputMethod
+string atmMapShape = input.string(ATM_SHAPE_SYMMETRIC, "Sigma Symmetry", options = [ATM_SHAPE_SYMMETRIC, ATM_SHAPE_ASYMMETRIC], group = GROUP_SIGMA, tooltip = "Symmetric uses mean IV on both sides. Asymmetric uses Call IV above and Put IV below; it is not an exact probability distribution.", active = atmShapeInputActive, display = display.none)
 bool showPreviousDayHigh = input.bool(true, "Previous Day High (PDH)", inline = INLINE_PRIOR_DAY, group = GROUP_REFERENCES, tooltip = "Show the previous confirmed regular-session high.", display = display.none)
 bool showPreviousDayLow = input.bool(true, "Previous Day Low (PDL)", inline = INLINE_PRIOR_DAY, group = GROUP_REFERENCES, tooltip = "Show the previous confirmed regular-session high and low.", display = display.none)
 bool showPremarketHigh = input.bool(false, "Premarket High (PMH)", inline = INLINE_PREMARKET, group = GROUP_REFERENCES, tooltip = "Show the high of the configured premarket session.", display = display.none)
@@ -1706,10 +1916,12 @@ bool anyReferenceLevelEnabled = showPreviousDayHigh or showPreviousDayLow or sho
 bool showMarketStructureLabels = input.bool(true, "Show Reference Labels", group = GROUP_LABELS, tooltip = "Label enabled prior-day and premarket reference levels.", active = anyReferenceLevelEnabled, display = display.none)
 bool captureTimeProvided = ivCaptureTime != 0
 int ivCaptureMaxAgeMinutes = input.int(15, "IV Capture Max Age (minutes)", minval = 1, maxval = 240, group = GROUP_VALIDATION, tooltip = "Age after which manually entered IV is marked stale. The result depends on the accuracy of the user-entered time.", active = captureTimeProvided, display = display.none)
-bool selectedIvInputsNumericallyValid = usingDirectInputMethod ? callDailyIvPct > 0.0 and putDailyIvPct > 0.0 : callAnnualIvPct > 0.0 and putAnnualIvPct > 0.0
+bool selectedIvInputsNumericallyValid = usingDirectInputMethod ? callDailyIvPct > 0.0 and putDailyIvPct > 0.0 : usingAnnualizedInputMethod ? callAnnualIvPct > 0.0 and putAnnualIvPct > 0.0 : false
 float callPutIvDivergenceLimitPct = input.float(25.0, "Call/Put IV Divergence Limit (%)", minval = 0.0, maxval = 200.0, step = 1.0, group = GROUP_VALIDATION, tooltip = "Warn when absolute Call minus Put IV divided by their mean exceeds this percentage.", active = selectedIvInputsNumericallyValid, display = display.none)
 bool atmStrikeProvidedInput = atmStrike > 0.0
 float atmStrikeDistanceThresholdPct = input.float(0.50, "ATM Strike Max Distance (%)", minval = 0.05, maxval = 10.0, step = 0.05, group = GROUP_VALIDATION, tooltip = "Warn when the strike is farther from its explicit reference than this percentage.", active = atmStrikeProvidedInput, display = display.none)
+bool captureUnderlyingProvidedInput = usingCapturedUnderlyingReference and ivSnapshotUnderlyingPrice > 0.0
+float anchorCaptureDriftLimitPct = input.float(0.75, "Anchor/Capture Drift Limit (%)", minval = 0.05, maxval = 10.0, step = 0.05, group = GROUP_VALIDATION, tooltip = "Warn when the underlying price at IV capture diverges from the active Anchor by more than this percentage. Warning-only; does not alter map geometry.", active = captureUnderlyingProvidedInput, display = display.none)
 float maximumDailyAtmIvPct = input.float(10.0, "Maximum Daily ATM IV (%)", minval = 0.10, maxval = 100.0, step = 0.10, group = GROUP_VALIDATION, tooltip = "Blocking sanity ceiling after resolving the selected IV method to daily percentages.", display = display.none)
 string onChartStatusMode = input.string(STATUS_WARNINGS_ERRORS, "On-Chart Status", options = [STATUS_WARNINGS_ERRORS, STATUS_ERRORS_ONLY, STATUS_OFF], group = GROUP_VALIDATION, tooltip = "Show a compact chart badge when configuration requires attention. Dashboard status remains independent.", display = display.none)
 string warningDetail = input.string(WARNING_CONCISE, "Warning Detail", options = [WARNING_CONCISE, WARNING_EXPANDED], group = GROUP_VALIDATION, tooltip = "Concise shows the corrective action. Expanded may also show the technical cause and source timing.", display = display.none)
@@ -1761,6 +1973,8 @@ bool automaticAnchorInputActive = anchorMode == ANCHOR_AUTO
 string automaticRthSession = input.session("0930-1600", "Automatic RTH Session", group = GROUP_ADVANCED, tooltip = "Session used to capture the confirmed automatic Anchor on supported intraday charts.", active = automaticAnchorInputActive, display = display.none)
 string automaticRthTimezone = input.string("America/New_York", "Automatic RTH Timezone", group = GROUP_ADVANCED, tooltip = "IANA timezone used to evaluate Automatic RTH Session.", active = automaticAnchorInputActive, display = display.none)
 int tradingDaysPerYear = input.int(252, "Annualization Basis (trading days)", minval = 1, maxval = 366, group = GROUP_ADVANCED, tooltip = "Used only to convert Annualized ATM IV to daily IV. Direct Daily IV ignores it.", active = usingAnnualizedInputMethod, display = display.none)
+string sigmaProjectionModel = input.string(PROJECTION_LINEAR, "Sigma Projection Model", options = [PROJECTION_LINEAR, PROJECTION_LOGNORMAL], group = GROUP_ADVANCED, tooltip = "Linear projects Anchor ± (1σ × m). Log-Normal projects Anchor × exp(±σ × m), preserving positive lower bounds and geometric symmetry under elevated volatility.", display = display.none)
+bool useLogNormalProjection = sigmaProjectionModel == PROJECTION_LOGNORMAL
 string consumptionReference = input.string(CONSUMPTION_ATM, "Movement Metric Reference", options = [CONSUMPTION_ATM, CONSUMPTION_VIX1D, CONSUMPTION_VIX], group = GROUP_ADVANCED, tooltip = "Select the denominator for movement context. It does not select or modify a volatility map.", display = display.none)
 bool previewNextSessionMovementMetrics = input.bool(false, "Preview Next-Session Movement Metrics", group = GROUP_ADVANCED, tooltip = "Research override that calculates movement context before the prepared regular session begins. Manual Anchor does not override session timing.", active = nextSessionSelected, display = display.none)
 string visualStyle = input.string(VISUAL_MINIMAL, "Visual Style", options = [VISUAL_MINIMAL, VISUAL_DATA_RICH, VISUAL_CUSTOM], group = GROUP_APPEARANCE, tooltip = "Apply a coherent line, label, fill, and table hierarchy. Custom enables the controls below.", display = display.none)
@@ -1784,67 +1998,61 @@ string referencePattern = input.string(REFERENCE_PATTERN_HIERARCHICAL, "Referenc
 string referenceWeight = input.string(WEIGHT_STANDARD, "Reference Line Weight", options = [WEIGHT_COMPACT, WEIGHT_STANDARD, WEIGHT_BOLD], group = GROUP_APPEARANCE, tooltip = "Adjust PDH, PDL, PMH, and PML width as one reference family.", active = customVisualStyle, display = display.none)
 int referenceTransparency = input.int(35, "Reference Transparency", minval = 0, maxval = 80, group = GROUP_APPEARANCE, tooltip = "Base transparency for prior-day and premarket reference lines.", active = customVisualStyle, display = display.none)
 int dashboardBackgroundTransparency = input.int(8, "Dashboard Background Transparency", minval = 0, maxval = 40, group = GROUP_APPEARANCE, tooltip = "Set dashboard background transparency after applying Theme Contrast.", active = enableDashboard, display = display.none)
-string resolvedTheme = f_resolve_theme(themeContrast, chart.bg_color)
-color dashboardSurfaceColor = resolvedTheme == THEME_LIGHT ? COLOR_DASHBOARD_LIGHT_SURFACE : COLOR_DASHBOARD_DARK_SURFACE
-color dashboardPrimaryTextColor = resolvedTheme == THEME_LIGHT ? COLOR_DASHBOARD_LIGHT_PRIMARY_TEXT : COLOR_DASHBOARD_DARK_PRIMARY_TEXT
-color dashboardMutedTextColor = resolvedTheme == THEME_LIGHT ? COLOR_DASHBOARD_LIGHT_MUTED_TEXT : COLOR_DASHBOARD_DARK_MUTED_TEXT
-color dashboardDividerColor = resolvedTheme == THEME_LIGHT ? COLOR_DASHBOARD_LIGHT_DIVIDER : COLOR_DASHBOARD_DARK_DIVIDER
-color anchorColor = f_role_color(ROLE_ANCHOR, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
-int anchorWidth = f_role_width(ROLE_ANCHOR, visualStyle, sigmaWeight, referenceWeight)
-string anchorStyle = f_role_pattern(ROLE_ANCHOR, visualStyle, sigmaPattern, referencePattern)
-int anchorTransparency = f_role_transparency(ROLE_ANCHOR, visualStyle, sigmaTransparency, referenceTransparency)
-color intermediateColor = f_role_color(ROLE_ATM_INTERMEDIATE, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
-int intermediateWidth = f_role_width(ROLE_ATM_INTERMEDIATE, visualStyle, sigmaWeight, referenceWeight)
-string intermediateStyle = f_role_pattern(ROLE_ATM_INTERMEDIATE, visualStyle, sigmaPattern, referencePattern)
-int intermediateTransparency = f_role_transparency(ROLE_ATM_INTERMEDIATE, visualStyle, sigmaTransparency, referenceTransparency)
-color sigma050Color = f_role_color(ROLE_ATM_EXECUTION, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
-int sigma050Width = f_role_width(ROLE_ATM_EXECUTION, visualStyle, sigmaWeight, referenceWeight)
-string sigma050Style = f_role_pattern(ROLE_ATM_EXECUTION, visualStyle, sigmaPattern, referencePattern)
-int sigma050Transparency = f_role_transparency(ROLE_ATM_EXECUTION, visualStyle, sigmaTransparency, referenceTransparency)
-color sigma100Color = f_role_color(ROLE_ATM_PRIMARY, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
-int sigma100Width = f_role_width(ROLE_ATM_PRIMARY, visualStyle, sigmaWeight, referenceWeight)
-string sigma100Style = f_role_pattern(ROLE_ATM_PRIMARY, visualStyle, sigmaPattern, referencePattern)
-int sigma100Transparency = f_role_transparency(ROLE_ATM_PRIMARY, visualStyle, sigmaTransparency, referenceTransparency)
-color sigma150Color = sigma050Color
-int sigma150Width = sigma050Width
-string sigma150Style = sigma050Style
-int sigma150Transparency = sigma050Transparency
-color sigma200Color = f_role_color(ROLE_ATM_SECONDARY, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
-int sigma200Width = f_role_width(ROLE_ATM_SECONDARY, visualStyle, sigmaWeight, referenceWeight)
-string sigma200Style = f_role_pattern(ROLE_ATM_SECONDARY, visualStyle, sigmaPattern, referencePattern)
-int sigma200Transparency = f_role_transparency(ROLE_ATM_SECONDARY, visualStyle, sigmaTransparency, referenceTransparency)
-color sigma300Color = f_role_color(ROLE_ATM_TERTIARY, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
-int sigma300Width = f_role_width(ROLE_ATM_TERTIARY, visualStyle, sigmaWeight, referenceWeight)
-string sigma300Style = f_role_pattern(ROLE_ATM_TERTIARY, visualStyle, sigmaPattern, referencePattern)
-int sigma300Transparency = f_role_transparency(ROLE_ATM_TERTIARY, visualStyle, sigmaTransparency, referenceTransparency)
-color vix1dLevelColor = f_role_color(ROLE_VIX1D, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
-int vix1dLevelWidth = f_role_width(ROLE_VIX1D, visualStyle, sigmaWeight, referenceWeight)
-string vix1dLevelStyle = f_role_pattern(ROLE_VIX1D, visualStyle, sigmaPattern, referencePattern)
-int vix1dLevelTransparency = f_role_transparency(ROLE_VIX1D, visualStyle, sigmaTransparency, referenceTransparency)
-color vixLevelColor = f_role_color(ROLE_VIX, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
-int vixLevelWidth = f_role_width(ROLE_VIX, visualStyle, sigmaWeight, referenceWeight)
-string vixLevelStyle = f_role_pattern(ROLE_VIX, visualStyle, sigmaPattern, referencePattern)
-int vixLevelTransparency = f_role_transparency(ROLE_VIX, visualStyle, sigmaTransparency, referenceTransparency)
-bool enableZoneShading = sigmaZoneFill != ZONE_FILL_OFF
-bool showBalanceZone = f_zone_selected(sigmaZoneFill, 0)
-bool showDecisionZone = f_zone_selected(sigmaZoneFill, 1)
-bool showExpansionZone = f_zone_selected(sigmaZoneFill, 3)
-bool showExtremeZone = f_zone_selected(sigmaZoneFill, 5)
-bool showTailZone = f_zone_selected(sigmaZoneFill, 7)
-color balanceZoneColor = sigma050Color
-color decisionZoneColor = sigma100Color
-color expansionZoneColor = sigma150Color
-color extremeZoneColor = sigma200Color
-color tailZoneColor = sigma300Color
-bool showMarketStructureInDashboard = false
-color previousDayLevelColor = f_role_color(ROLE_PRIOR_DAY, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
-int previousDayLevelWidth = f_role_width(ROLE_PRIOR_DAY, visualStyle, sigmaWeight, referenceWeight)
-string previousDayLevelStyle = f_role_pattern(ROLE_PRIOR_DAY, visualStyle, sigmaPattern, referencePattern)
-int previousDayLevelTransparency = f_role_transparency(ROLE_PRIOR_DAY, visualStyle, sigmaTransparency, referenceTransparency)
-color premarketLevelColor = f_role_color(ROLE_PREMARKET, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
-int premarketLevelWidth = f_role_width(ROLE_PREMARKET, visualStyle, sigmaWeight, referenceWeight)
-string premarketLevelStyle = f_role_pattern(ROLE_PREMARKET, visualStyle, sigmaPattern, referencePattern)
-int premarketLevelTransparency = f_role_transparency(ROLE_PREMARKET, visualStyle, sigmaTransparency, referenceTransparency)
+var string resolvedTheme = f_resolve_theme(themeContrast, chart.bg_color)
+var color dashboardSurfaceColor = resolvedTheme == THEME_LIGHT ? COLOR_DASHBOARD_LIGHT_SURFACE : COLOR_DASHBOARD_DARK_SURFACE
+var color dashboardPrimaryTextColor = resolvedTheme == THEME_LIGHT ? COLOR_DASHBOARD_LIGHT_PRIMARY_TEXT : COLOR_DASHBOARD_DARK_PRIMARY_TEXT
+var color dashboardMutedTextColor = resolvedTheme == THEME_LIGHT ? COLOR_DASHBOARD_LIGHT_MUTED_TEXT : COLOR_DASHBOARD_DARK_MUTED_TEXT
+var color dashboardDividerColor = resolvedTheme == THEME_LIGHT ? COLOR_DASHBOARD_LIGHT_DIVIDER : COLOR_DASHBOARD_DARK_DIVIDER
+var color anchorColor = f_role_color(ROLE_ANCHOR, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
+var int anchorWidth = f_role_width(ROLE_ANCHOR, visualStyle, sigmaWeight, referenceWeight)
+var string anchorStyle = f_role_pattern(ROLE_ANCHOR, visualStyle, sigmaPattern, referencePattern)
+var int anchorTransparency = f_role_transparency(ROLE_ANCHOR, visualStyle, sigmaTransparency, referenceTransparency)
+var color intermediateColor = f_role_color(ROLE_ATM_INTERMEDIATE, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
+var int intermediateWidth = f_role_width(ROLE_ATM_INTERMEDIATE, visualStyle, sigmaWeight, referenceWeight)
+var string intermediateStyle = f_role_pattern(ROLE_ATM_INTERMEDIATE, visualStyle, sigmaPattern, referencePattern)
+var int intermediateTransparency = f_role_transparency(ROLE_ATM_INTERMEDIATE, visualStyle, sigmaTransparency, referenceTransparency)
+var color sigma050Color = f_role_color(ROLE_ATM_EXECUTION, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
+var int sigma050Width = f_role_width(ROLE_ATM_EXECUTION, visualStyle, sigmaWeight, referenceWeight)
+var string sigma050Style = f_role_pattern(ROLE_ATM_EXECUTION, visualStyle, sigmaPattern, referencePattern)
+var int sigma050Transparency = f_role_transparency(ROLE_ATM_EXECUTION, visualStyle, sigmaTransparency, referenceTransparency)
+var color sigma100Color = f_role_color(ROLE_ATM_PRIMARY, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
+var int sigma100Width = f_role_width(ROLE_ATM_PRIMARY, visualStyle, sigmaWeight, referenceWeight)
+var string sigma100Style = f_role_pattern(ROLE_ATM_PRIMARY, visualStyle, sigmaPattern, referencePattern)
+var int sigma100Transparency = f_role_transparency(ROLE_ATM_PRIMARY, visualStyle, sigmaTransparency, referenceTransparency)
+var color sigma150Color = sigma050Color
+var int sigma150Width = sigma050Width
+var string sigma150Style = sigma050Style
+var int sigma150Transparency = sigma050Transparency
+var color sigma200Color = f_role_color(ROLE_ATM_SECONDARY, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
+var int sigma200Width = f_role_width(ROLE_ATM_SECONDARY, visualStyle, sigmaWeight, referenceWeight)
+var string sigma200Style = f_role_pattern(ROLE_ATM_SECONDARY, visualStyle, sigmaPattern, referencePattern)
+var int sigma200Transparency = f_role_transparency(ROLE_ATM_SECONDARY, visualStyle, sigmaTransparency, referenceTransparency)
+var color sigma300Color = f_role_color(ROLE_ATM_TERTIARY, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
+var int sigma300Width = f_role_width(ROLE_ATM_TERTIARY, visualStyle, sigmaWeight, referenceWeight)
+var string sigma300Style = f_role_pattern(ROLE_ATM_TERTIARY, visualStyle, sigmaPattern, referencePattern)
+var int sigma300Transparency = f_role_transparency(ROLE_ATM_TERTIARY, visualStyle, sigmaTransparency, referenceTransparency)
+var color vix1dLevelColor = f_role_color(ROLE_VIX1D, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
+var int vix1dLevelWidth = f_role_width(ROLE_VIX1D, visualStyle, sigmaWeight, referenceWeight)
+var string vix1dLevelStyle = f_role_pattern(ROLE_VIX1D, visualStyle, sigmaPattern, referencePattern)
+var int vix1dLevelTransparency = f_role_transparency(ROLE_VIX1D, visualStyle, sigmaTransparency, referenceTransparency)
+var color vixLevelColor = f_role_color(ROLE_VIX, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
+var int vixLevelWidth = f_role_width(ROLE_VIX, visualStyle, sigmaWeight, referenceWeight)
+var string vixLevelStyle = f_role_pattern(ROLE_VIX, visualStyle, sigmaPattern, referencePattern)
+var int vixLevelTransparency = f_role_transparency(ROLE_VIX, visualStyle, sigmaTransparency, referenceTransparency)
+var bool enableZoneShading = sigmaZoneFill != ZONE_FILL_OFF
+var color balanceZoneColor = sigma050Color
+var color decisionZoneColor = sigma100Color
+var color expansionZoneColor = sigma150Color
+var color extremeZoneColor = sigma200Color
+var color tailZoneColor = sigma300Color
+var color previousDayLevelColor = f_role_color(ROLE_PRIOR_DAY, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
+var int previousDayLevelWidth = f_role_width(ROLE_PRIOR_DAY, visualStyle, sigmaWeight, referenceWeight)
+var string previousDayLevelStyle = f_role_pattern(ROLE_PRIOR_DAY, visualStyle, sigmaPattern, referencePattern)
+var int previousDayLevelTransparency = f_role_transparency(ROLE_PRIOR_DAY, visualStyle, sigmaTransparency, referenceTransparency)
+var color premarketLevelColor = f_role_color(ROLE_PREMARKET, visualStyle, resolvedTheme, customAnchorColor, customSigmaColor, customIntermediateColor, customVix1dColor, customVixColor, customPreviousDayColor, customPremarketColor)
+var int premarketLevelWidth = f_role_width(ROLE_PREMARKET, visualStyle, sigmaWeight, referenceWeight)
+var string premarketLevelStyle = f_role_pattern(ROLE_PREMARKET, visualStyle, sigmaPattern, referencePattern)
+var int premarketLevelTransparency = f_role_transparency(ROLE_PREMARKET, visualStyle, sigmaTransparency, referenceTransparency)
 string alertConfirmationMode = input.string(ALERT_CONFIRM_BAR_CLOSE, "Alert Confirmation", options = [ALERT_CONFIRM_BAR_CLOSE, ALERT_CONFIRM_INTRABAR], group = GROUP_ALERTS, tooltip = "Bar Close requires a confirmed bar. Intrabar can trigger before the candle closes.", active = showAtmMap, display = display.none)
 bool enableCrossAbove050 = input.bool(false, "Cross Above +0.50σ", inline = INLINE_ALERT_050, group = GROUP_ALERTS, tooltip = "Enable the existing upper 0.50σ crossing condition.", active = showAtmMap, display = display.none)
 bool enableCrossBelow050 = input.bool(false, "Cross Below -0.50σ", inline = INLINE_ALERT_050, group = GROUP_ALERTS, tooltip = "Enable upper and lower 0.50σ conditions independently. Alert titles, messages, and thresholds remain unchanged.", active = showAtmMap, display = display.none)
@@ -1860,10 +2068,20 @@ bool chartContextSupported = chart.is_standard
 bool exactDailyTimeframe = timeframe.isdaily and timeframe.multiplier == 1
 bool automaticIntradayTimeframeSupported = timeframe.isintraday and not timeframe.isticks
 bool nextSessionCboeFinalizationTimeframeSupported = automaticIntradayTimeframeSupported or exactDailyTimeframe
-int automaticRthEndHour = int(str.tonumber(str.substring(automaticRthSession, 5, 7)))
-int automaticRthEndMinute = int(str.tonumber(str.substring(automaticRthSession, 7, 9)))
+var int automaticRthEndHour = int(str.tonumber(str.substring(automaticRthSession, 5, 7)))
+var int automaticRthEndMinute = int(str.tonumber(str.substring(automaticRthSession, 7, 9)))
 int automaticSessionDateKey = f_date_key(time_close, automaticRthTimezone)
-int automaticRthEndTimestamp = timestamp(automaticRthTimezone, year(time_close, automaticRthTimezone), month(time_close, automaticRthTimezone), dayofmonth(time_close, automaticRthTimezone), automaticRthEndHour, automaticRthEndMinute)
+var int cachedRthDateKey = na
+var int automaticRthEndTimestamp = na
+if na(automaticSessionDateKey)
+    cachedRthDateKey := na
+    automaticRthEndTimestamp := na
+else if na(cachedRthDateKey) or automaticSessionDateKey != cachedRthDateKey
+    cachedRthDateKey := automaticSessionDateKey
+    int rthYear = int(math.floor(automaticSessionDateKey / 10000))
+    int rthMonth = int(math.floor((automaticSessionDateKey % 10000) / 100))
+    int rthDay = automaticSessionDateKey % 100
+    automaticRthEndTimestamp := timestamp(automaticRthTimezone, rthYear, rthMonth, rthDay, automaticRthEndHour, automaticRthEndMinute)
 bool dailyBarMatchesConfiguredRth = chartContextSupported and exactDailyTimeframe and not na(time) and not na(time_close)
 bool automaticAnchorTimeframeSupported = automaticIntradayTimeframeSupported or dailyBarMatchesConfiguredRth
 int automaticRthBarOpenTime = time(timeframe.period, automaticRthSession, automaticRthTimezone)
@@ -1875,32 +2093,58 @@ bool firstPremarketBar = chartContextSupported and configuredPremarketBar and (b
 bool confirmedConfiguredRthCloseBar = regularMarketBar and time_close == automaticRthEndTimestamp and barstate.isconfirmed
 bool confirmedExchangeFallbackCloseBar = regularMarketBar and not na(time_close) and time_close <= automaticRthEndTimestamp and session.islastbar_regular and barstate.isconfirmed
 bool confirmedDailySessionCloseBar = dailyBarMatchesConfiguredRth and barstate.isconfirmed
-int cboeFinalEndHour = int(str.tonumber(str.substring(cboeFinalSession, 5, 7)))
-int cboeFinalEndMinute = int(str.tonumber(str.substring(cboeFinalSession, 7, 9)))
-int cboeFinalSecondOfDay = cboeFinalEndHour * 3600 + cboeFinalEndMinute * 60
-float cboeSourceTimeframeSeconds = timeframe.in_seconds(cboeSourceTimeframe)
-float chartTimeframeSeconds = timeframe.in_seconds(timeframe.period)
-float cboeSourceResolutionMinutes = na
-if not na(cboeSourceTimeframeSeconds) and cboeSourceTimeframeSeconds > 0.0
-    cboeSourceResolutionMinutes := cboeSourceTimeframeSeconds / 60.0
-bool cboeSourceTimeframeDefined = not na(cboeSourceTimeframeSeconds) and cboeSourceTimeframeSeconds > 0.0
-bool chartTimeframeDefined = not na(chartTimeframeSeconds) and chartTimeframeSeconds > 0.0
-bool cboeSourceTimeframeCompatible = cboeSourceTimeframeDefined and chartTimeframeDefined and cboeSourceTimeframeSeconds <= chartTimeframeSeconds
-bool cboeSourceTimeframeUsable = cboeSourceTimeframeDefined and chartTimeframeDefined and cboeSourceTimeframeCompatible
+var int cboeFinalEndHour = int(str.tonumber(str.substring(cboeFinalSession, 5, 7)))
+var int cboeFinalEndMinute = int(str.tonumber(str.substring(cboeFinalSession, 7, 9)))
+var int cboeFinalSecondOfDay = cboeFinalEndHour * 3600 + cboeFinalEndMinute * 60
+var float cboeSourceTimeframeSeconds = timeframe.in_seconds(cboeSourceTimeframe)
+var float chartTimeframeSeconds = timeframe.in_seconds(timeframe.period)
+var float cboeSourceResolutionMinutes = not na(cboeSourceTimeframeSeconds) and cboeSourceTimeframeSeconds > 0.0 ? cboeSourceTimeframeSeconds / 60.0 : float(na)
+var bool cboeSourceTimeframeDefined = not na(cboeSourceTimeframeSeconds) and cboeSourceTimeframeSeconds > 0.0
+var bool chartTimeframeDefined = not na(chartTimeframeSeconds) and chartTimeframeSeconds > 0.0
+var bool cboeSourceTimeframeCompatible = cboeSourceTimeframeDefined and chartTimeframeDefined and cboeSourceTimeframeSeconds <= chartTimeframeSeconds
+var bool cboeSourceTimeframeUsable = cboeSourceTimeframeDefined and chartTimeframeDefined and cboeSourceTimeframeCompatible
 bool cboeFinalTimeAligned = cboeSourceTimeframeDefined and cboeFinalSecondOfDay % int(cboeSourceTimeframeSeconds) == 0
-bool cboeFinalConfigurationUsable = cboeSourceTimeframeUsable and cboeFinalTimeAligned
-string cboeSourceTimeframeStatus = CBOE_TF_STATUS_VALID
-if not cboeSourceTimeframeDefined
-    cboeSourceTimeframeStatus := CBOE_TF_STATUS_SOURCE_UNAVAILABLE
-else if not chartTimeframeDefined
-    cboeSourceTimeframeStatus := CBOE_TF_STATUS_CHART_UNAVAILABLE
-else if not cboeSourceTimeframeCompatible
-    cboeSourceTimeframeStatus := CBOE_TF_STATUS_SOURCE_ABOVE_CHART
-string cboeFinalTimeStatus = CBOE_FINAL_TIME_ALIGNED
-if not cboeFinalTimeAligned
-    cboeFinalTimeStatus := CBOE_FINAL_TIME_MISALIGNED
-[liveVixValue, liveVixSourceTime, liveVixSourceCloseTime, confirmedVixValue, confirmedVixSourceTime, confirmedVixSourceCloseTime, sourceFinalVixValue, sourceFinalVixTime] = request.security(vixSymbol, cboeSourceTimeframe, f_cboe_source_payload(cboeFinalEndHour, cboeFinalEndMinute, cboeTimezone), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_off, ignore_invalid_symbol = true)
-[liveVix1dValue, liveVix1dSourceTime, liveVix1dSourceCloseTime, confirmedVix1dValue, confirmedVix1dSourceTime, confirmedVix1dSourceCloseTime, sourceFinalVix1dValue, sourceFinalVix1dTime] = request.security(vix1dSymbol, cboeSourceTimeframe, f_cboe_source_payload(cboeFinalEndHour, cboeFinalEndMinute, cboeTimezone), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_off, ignore_invalid_symbol = true)
+var bool cboeFinalConfigurationUsable = cboeSourceTimeframeUsable and cboeFinalTimeAligned
+var string cboeSourceTimeframeStatus = not cboeSourceTimeframeDefined ? CBOE_TF_STATUS_SOURCE_UNAVAILABLE : not chartTimeframeDefined ? CBOE_TF_STATUS_CHART_UNAVAILABLE : not cboeSourceTimeframeCompatible ? CBOE_TF_STATUS_SOURCE_ABOVE_CHART : CBOE_TF_STATUS_VALID
+var string cboeFinalTimeStatus = cboeFinalTimeAligned ? CBOE_FINAL_TIME_ALIGNED : CBOE_FINAL_TIME_MISALIGNED
+var bool needVixRequest = showVixMap or consumptionReference == CONSUMPTION_VIX
+var bool needVix1dRequest = showVix1dMap or consumptionReference == CONSUMPTION_VIX1D
+float liveVixValue = na
+int liveVixSourceTime = na
+int liveVixSourceCloseTime = na
+float confirmedVixValue = na
+int confirmedVixSourceTime = na
+int confirmedVixSourceCloseTime = na
+float sourceFinalVixValue = na
+int sourceFinalVixTime = na
+if needVixRequest
+    [reqLiveVixValue, reqLiveVixSourceTime, reqLiveVixSourceCloseTime, reqConfirmedVixValue, reqConfirmedVixSourceTime, reqConfirmedVixSourceCloseTime, reqSourceFinalVixValue, reqSourceFinalVixTime] = request.security(vixSymbol, cboeSourceTimeframe, f_cboe_source_payload(cboeFinalEndHour, cboeFinalEndMinute, cboeTimezone), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_off, ignore_invalid_symbol = true)
+    liveVixValue := reqLiveVixValue
+    liveVixSourceTime := reqLiveVixSourceTime
+    liveVixSourceCloseTime := reqLiveVixSourceCloseTime
+    confirmedVixValue := reqConfirmedVixValue
+    confirmedVixSourceTime := reqConfirmedVixSourceTime
+    confirmedVixSourceCloseTime := reqConfirmedVixSourceCloseTime
+    sourceFinalVixValue := reqSourceFinalVixValue
+    sourceFinalVixTime := reqSourceFinalVixTime
+float liveVix1dValue = na
+int liveVix1dSourceTime = na
+int liveVix1dSourceCloseTime = na
+float confirmedVix1dValue = na
+int confirmedVix1dSourceTime = na
+int confirmedVix1dSourceCloseTime = na
+float sourceFinalVix1dValue = na
+int sourceFinalVix1dTime = na
+if needVix1dRequest
+    [reqLiveVix1dValue, reqLiveVix1dSourceTime, reqLiveVix1dSourceCloseTime, reqConfirmedVix1dValue, reqConfirmedVix1dSourceTime, reqConfirmedVix1dSourceCloseTime, reqSourceFinalVix1dValue, reqSourceFinalVix1dTime] = request.security(vix1dSymbol, cboeSourceTimeframe, f_cboe_source_payload(cboeFinalEndHour, cboeFinalEndMinute, cboeTimezone), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_off, ignore_invalid_symbol = true)
+    liveVix1dValue := reqLiveVix1dValue
+    liveVix1dSourceTime := reqLiveVix1dSourceTime
+    liveVix1dSourceCloseTime := reqLiveVix1dSourceCloseTime
+    confirmedVix1dValue := reqConfirmedVix1dValue
+    confirmedVix1dSourceTime := reqConfirmedVix1dSourceTime
+    confirmedVix1dSourceCloseTime := reqConfirmedVix1dSourceCloseTime
+    sourceFinalVix1dValue := reqSourceFinalVix1dValue
+    sourceFinalVix1dTime := reqSourceFinalVix1dTime
 var float developingRegularHigh = na
 var float developingRegularLow = na
 var float lastConfirmedRegularClose = na
@@ -2028,20 +2272,14 @@ if displayVix1dMap
     enabledMapCount += 1
 if displayVixMap
     enabledMapCount += 1
-string chartTickerUpper = str.upper(syminfo.ticker)
-string chartRootUpper = str.upper(syminfo.root)
-bool autoSpXLinkedBenchmark = chartTickerUpper == "SPX" or chartTickerUpper == "SPXW" or chartTickerUpper == "SPY" or chartTickerUpper == "XSP" or chartRootUpper == "ES" or chartRootUpper == "MES"
-bool vixBenchmarkIsSpXLinked = autoSpXLinkedBenchmark
-string vixBenchmarkStatus = "MARKET CONTEXT ONLY — AUTO"
-if vixBenchmarkApplicabilityInput == BENCHMARK_SPX_LINKED
-    vixBenchmarkIsSpXLinked := true
-    vixBenchmarkStatus := "SPX-LINKED — USER"
-else if vixBenchmarkApplicabilityInput == BENCHMARK_CONTEXT_ONLY
-    vixBenchmarkIsSpXLinked := false
-    vixBenchmarkStatus := "SPX VOLATILITY PROXY — USER"
-else if autoSpXLinkedBenchmark
-    vixBenchmarkStatus := "SPX-LINKED — AUTO"
+var string chartTickerUpper = str.upper(syminfo.ticker)
+var string chartRootUpper = str.upper(syminfo.root)
+var bool autoSpXLinkedBenchmark = chartTickerUpper == "SPX" or chartTickerUpper == "SPXW" or chartTickerUpper == "SPY" or chartTickerUpper == "XSP" or chartRootUpper == "ES" or chartRootUpper == "MES"
+var bool vixBenchmarkIsSpXLinked = vixBenchmarkApplicabilityInput == BENCHMARK_SPX_LINKED ? true : vixBenchmarkApplicabilityInput == BENCHMARK_CONTEXT_ONLY ? false : autoSpXLinkedBenchmark
+var string vixBenchmarkStatus = vixBenchmarkApplicabilityInput == BENCHMARK_SPX_LINKED ? "SPX-LINKED — USER" : vixBenchmarkApplicabilityInput == BENCHMARK_CONTEXT_ONLY ? "SPX VOLATILITY PROXY — USER" : autoSpXLinkedBenchmark ? "SPX-LINKED — AUTO" : "MARKET CONTEXT ONLY — AUTO"
 bool usingDirectMethod = ivCalculationMethod == METHOD_DIRECT
+bool usingAnnualizedMethod = ivCalculationMethod == METHOD_ANNUAL
+bool usingStraddleMethod = ivCalculationMethod == METHOD_STRADDLE
 float activeCallIvPct = na
 float activePutIvPct = na
 float callDailyAtmIvPct = na
@@ -2053,17 +2291,23 @@ if usingDirectMethod
     activePutIvPct := putDailyIvPct
     callDailyAtmIvPct := activeCallIvPct
     putDailyAtmIvPct := activePutIvPct
-else
+else if usingAnnualizedMethod
     activeCallIvPct := callAnnualIvPct
     activePutIvPct := putAnnualIvPct
     if activeCallIvPct > 0.0 and activePutIvPct > 0.0 and tradingDaysPerYear > 0
         callDailyAtmIvPct := activeCallIvPct / math.sqrt(tradingDaysPerYear)
         putDailyAtmIvPct := activePutIvPct / math.sqrt(tradingDaysPerYear)
+else if usingStraddleMethod
+    if atmStraddleMidPts > 0.0 and chartContextSupported and not na(resolvedAnchor) and resolvedAnchor > 0.0
+        float straddleDailyIvPct = (atmStraddleMidPts * STRADDLE_TO_ONE_SIGMA / resolvedAnchor) * 100.0
+        callDailyAtmIvPct := straddleDailyIvPct
+        putDailyAtmIvPct := straddleDailyIvPct
 if not na(callDailyAtmIvPct) and not na(putDailyAtmIvPct)
     finalDailyAtmIvPct := (callDailyAtmIvPct + putDailyAtmIvPct) / 2.0
     finalDailyAtmIvDecimal := finalDailyAtmIvPct / 100.0
 bool anchorValid = chartContextSupported and not na(resolvedAnchor) and resolvedAnchor > 0.0
-bool ivInputsValid = not na(callDailyAtmIvPct) and not na(putDailyAtmIvPct) and callDailyAtmIvPct > 0.0 and putDailyAtmIvPct > 0.0 and callDailyAtmIvPct <= maximumDailyAtmIvPct and putDailyAtmIvPct <= maximumDailyAtmIvPct
+bool straddleWaitingAnchor = usingStraddleMethod and atmStraddleMidPts > 0.0 and not anchorValid
+bool ivInputsValid = straddleWaitingAnchor or (not na(callDailyAtmIvPct) and not na(putDailyAtmIvPct) and callDailyAtmIvPct > 0.0 and putDailyAtmIvPct > 0.0 and callDailyAtmIvPct <= maximumDailyAtmIvPct and putDailyAtmIvPct <= maximumDailyAtmIvPct)
 bool manualIvContextRelevant = showAtmMap or showVix1dMap or showVixMap
 bool manualIvDiagnosticsEligible = manualIvContextRelevant and ivInputsValid
 bool realtimeLastBar = barstate.isrealtime and barstate.islast
@@ -2075,31 +2319,14 @@ if manualIvDiagnosticsEligible and not captureTimeMissing and not na(ivCaptureRe
 bool captureTimeFuture = manualIvDiagnosticsEligible and not na(ivCaptureAgeMinutes) and ivCaptureAgeMinutes < -1.0
 bool captureTimeStale = manualIvDiagnosticsEligible and not na(ivCaptureAgeMinutes) and not captureTimeFuture and ivCaptureAgeMinutes > ivCaptureMaxAgeMinutes
 bool captureTimeBarRelative = manualIvDiagnosticsEligible and ivCaptureTime != 0 and not realtimeLastBar
-string captureTimeDiagnosticCode = ""
-string captureTimeDiagnosticMessage = ""
-if captureTimeMissing
-    captureTimeDiagnosticCode := DIAG_CAPTURE_TIME_MISSING
-    captureTimeDiagnosticMessage := "MISSING · Add IV Capture Time."
-else if captureTimeFuture
-    captureTimeDiagnosticCode := DIAG_CAPTURE_TIME_FUTURE
-    captureTimeDiagnosticMessage := "MISMATCH · IV Capture Time is ahead of the reference clock."
-else if captureTimeStale
-    captureTimeDiagnosticCode := DIAG_CAPTURE_TIME_STALE
-    captureTimeDiagnosticMessage := "STALE · IV capture is " + f_number(ivCaptureAgeMinutes, "0.0") + " min old; limit " + str.tostring(ivCaptureMaxAgeMinutes) + "."
-string captureTimeContextDiagnosticCode = ""
-string captureTimeContextDiagnosticMessage = ""
-if captureTimeBarRelative
-    captureTimeContextDiagnosticCode := DIAG_CAPTURE_TIME_BAR_RELATIVE
-    captureTimeContextDiagnosticMessage := "INFO · IV age is bar-relative; live freshness unverified."
 float ivDivergencePct = na
-if manualIvDiagnosticsEligible and not na(finalDailyAtmIvPct) and finalDailyAtmIvPct > 0.0
+if manualIvDiagnosticsEligible and not usingStraddleMethod and not na(finalDailyAtmIvPct) and finalDailyAtmIvPct > 0.0
     ivDivergencePct := math.abs(callDailyAtmIvPct - putDailyAtmIvPct) / finalDailyAtmIvPct * 100.0
 bool ivDivergenceHigh = manualIvDiagnosticsEligible and not na(ivDivergencePct) and ivDivergencePct > callPutIvDivergenceLimitPct
-string ivDivergenceDiagnosticCode = ""
-string ivDivergenceDiagnosticMessage = ""
-if ivDivergenceHigh
-    ivDivergenceDiagnosticCode := DIAG_IV_DIVERGENCE_HIGH
-    ivDivergenceDiagnosticMessage := "DIVERGENCE · Call/Put IV differs by " + f_number(ivDivergencePct, "0.0") + "%; limit " + f_number(callPutIvDivergenceLimitPct, "0.0") + "%."
+float anchorCaptureDriftPct = na
+if manualIvDiagnosticsEligible and anchorValid and ivSnapshotReferenceMode == SNAPSHOT_REFERENCE_MANUAL and ivSnapshotUnderlyingPrice > 0.0
+    anchorCaptureDriftPct := math.abs(resolvedAnchor - ivSnapshotUnderlyingPrice) / resolvedAnchor * 100.0
+bool anchorCaptureDriftHigh = manualIvDiagnosticsEligible and anchorValid and ivSnapshotReferenceMode == SNAPSHOT_REFERENCE_MANUAL and ivSnapshotUnderlyingPrice > 0.0 and not na(anchorCaptureDriftPct) and anchorCaptureDriftPct > anchorCaptureDriftLimitPct
 float putCallIvSpreadPct = na
 float putCallIvRatio = na
 if ivInputsValid
@@ -2210,17 +2437,22 @@ bool vixExpectedDelay = vixFreshness == FEED_STATUS_EXPECTED_DELAY
 bool vix1dExpectedDelay = vix1dFreshness == FEED_STATUS_EXPECTED_DELAY
 bool vixStale = vixFreshness == FEED_STATUS_STALE
 bool vix1dStale = vix1dFreshness == FEED_STATUS_STALE
+float vixComparisonDailyVolDecimal = na
+float vixComparisonDailyEquivalentPct = na
+if vixDataValid
+    vixComparisonDailyVolDecimal := (vixValue / 100.0) / math.sqrt(VIX1D_BUSINESS_DAYS)
+    vixComparisonDailyEquivalentPct := vixComparisonDailyVolDecimal * 100.0
 float atmVixRatio = na
 float atmVix1dRatio = na
 float vix1dVixRatio = na
 float atmVixSpreadPct = na
-if ivInputsValid and vixDataValid and not na(vixDailyVolDecimal) and vixDailyVolDecimal > 0.0
-    atmVixRatio := finalDailyAtmIvDecimal / vixDailyVolDecimal
-    atmVixSpreadPct := finalDailyAtmIvPct - vixDailyEquivalentPct
+if ivInputsValid and vixDataValid and not na(vixComparisonDailyVolDecimal) and vixComparisonDailyVolDecimal > 0.0
+    atmVixRatio := finalDailyAtmIvDecimal / vixComparisonDailyVolDecimal
+    atmVixSpreadPct := finalDailyAtmIvPct - vixComparisonDailyEquivalentPct
 if ivInputsValid and vix1dDataValid and not na(vix1dDailyVolDecimal) and vix1dDailyVolDecimal > 0.0
     atmVix1dRatio := finalDailyAtmIvDecimal / vix1dDailyVolDecimal
-if vix1dDataValid and vixDataValid and not na(vix1dDailyVolDecimal) and not na(vixDailyVolDecimal) and vixDailyVolDecimal > 0.0
-    vix1dVixRatio := vix1dDailyVolDecimal / vixDailyVolDecimal
+if vix1dDataValid and vixDataValid and not na(vix1dDailyVolDecimal) and not na(vixComparisonDailyVolDecimal) and vixComparisonDailyVolDecimal > 0.0
+    vix1dVixRatio := vix1dDailyVolDecimal / vixComparisonDailyVolDecimal
 string atmVixContext = "N/A"
 string atmVix1dContext = "N/A"
 string vix1dVixContext = "N/A"
@@ -2279,14 +2511,26 @@ else if atmStrikeProvided
     atmStrikeStatus := "CHECK STRIKE"
     if atmStrikeValid
         atmStrikeStatus := "VALID"
-int parsedExpirationDateKey = f_parse_expiration_date_key(expirationLabel, automaticRthTimezone)
-bool expirationProvided = str.length(expirationLabel) > 0
 int contractValidationDateKey = automaticSessionDateKey
 if barstate.isrealtime and not barstate.isconfirmed
     contractValidationDateKey := f_date_key(timenow, automaticRthTimezone)
 int expirationReferenceDateKey = contractValidationDateKey
 if mapMode == MAP_NEXT and not na(lastConfirmedRegularCloseDate)
     expirationReferenceDateKey := lastConfirmedRegularCloseDate
+var int parsedCustomExpirationDateKey = f_parse_expiration_date_key(expirationLabel, automaticRthTimezone)
+var bool customExpirationProvided = str.length(expirationLabel) > 0
+int parsedExpirationDateKey = parsedCustomExpirationDateKey
+bool expirationProvided = customExpirationProvided
+string resolvedExpirationDisplay = expirationLabel
+if expirationMode == EXPIRATION_MODE_0DTE
+    parsedExpirationDateKey := mapMode == MAP_NEXT ? f_next_weekday_date_key(expirationReferenceDateKey, automaticRthTimezone) : expirationReferenceDateKey
+    expirationProvided := not na(parsedExpirationDateKey)
+    resolvedExpirationDisplay := barstate.islast ? f_format_date_key(parsedExpirationDateKey) : ""
+else if expirationMode == EXPIRATION_MODE_1DTE
+    int firstNextWeekdayKey = f_next_weekday_date_key(expirationReferenceDateKey, automaticRthTimezone)
+    parsedExpirationDateKey := mapMode == MAP_NEXT ? f_next_weekday_date_key(firstNextWeekdayKey, automaticRthTimezone) : firstNextWeekdayKey
+    expirationProvided := not na(parsedExpirationDateKey)
+    resolvedExpirationDisplay := barstate.islast ? f_format_date_key(parsedExpirationDateKey) : ""
 bool expirationValid = false
 if not na(parsedExpirationDateKey)
     if mapMode == MAP_CURRENT
@@ -2415,7 +2659,19 @@ bool diagnosticCustomVolSource = (displayVix1dMap and not vix1dSourceUsesVerifie
 bool diagnosticContextThresholdsInvalid = anyCboeMapEnabled and not contextThresholdsValid
 bool diagnosticAutoFeedBestEffort = anyCboeMapEnabled and cboeFeedMode == FEED_AUTO
 bool diagnosticBenchmarkContextOnly = anyCboeMapEnabled and not vixBenchmarkIsSpXLinked
-bool activeWarningDiagnostic = diagnosticExpirationMissing or diagnosticExpirationInvalid or diagnosticStrikeReferenceMissing or diagnosticStrikeDistanceExceeded or diagnosticAttestationExpirationMissing or diagnosticAttestationCaptureMissing or captureTimeMissing or captureTimeStale or captureTimeFuture or ivDivergenceHigh or diagnosticCboeStale or diagnosticCboeExpectedDelay or diagnosticCboeSourceMismatch or diagnosticCboeHistoricalUnverified or diagnosticCustomVolSource or diagnosticContextThresholdsInvalid
+var int rthSessionDurationMs = f_rth_session_duration_ms(automaticRthSession)
+float intradayRthRemainingMinutes = na
+float intradayRthSqrtScale = na
+bool intradayRthAlignmentInfo = false
+if manualIvDiagnosticsEligible and mapMode == MAP_CURRENT and regularMarketBar and expirationValid and expirationCalendarDte == 0 and not na(automaticRthEndTimestamp) and not na(rthSessionDurationMs) and rthSessionDurationMs > 0
+    int rthReferenceClock = barstate.isrealtime and barstate.islast ? timenow : time_close
+    if not na(rthReferenceClock)
+        float remainingRthMs = automaticRthEndTimestamp - rthReferenceClock
+        if remainingRthMs > 0.0 and remainingRthMs < rthSessionDurationMs
+            intradayRthRemainingMinutes := remainingRthMs / 60000.0
+            intradayRthSqrtScale := math.sqrt(remainingRthMs / rthSessionDurationMs)
+            intradayRthAlignmentInfo := true
+bool activeWarningDiagnostic = diagnosticExpirationMissing or diagnosticExpirationInvalid or diagnosticStrikeReferenceMissing or diagnosticStrikeDistanceExceeded or diagnosticAttestationExpirationMissing or diagnosticAttestationCaptureMissing or captureTimeMissing or captureTimeStale or captureTimeFuture or ivDivergenceHigh or anchorCaptureDriftHigh or diagnosticCboeStale or diagnosticCboeExpectedDelay or diagnosticCboeSourceMismatch or diagnosticCboeHistoricalUnverified or diagnosticCustomVolSource or diagnosticContextThresholdsInvalid
 bool relevantComparisonUnacceptable = anyCboeMapEnabled and not comparisonAcceptable
 string aggregateState = f_aggregate_state(enabledMapCount, validEnabledMapCount, everyEnabledMapWaiting, globalBlockingCondition, activeWarningDiagnostic, relevantComparisonUnacceptable)
 string aggregateSymbol = f_state_symbol(aggregateState)
@@ -2439,6 +2695,8 @@ if captureTimeStale
 if captureTimeFuture
     reviewWarningCount += 1
 if ivDivergenceHigh
+    reviewWarningCount += 1
+if anchorCaptureDriftHigh
     reviewWarningCount += 1
 if diagnosticCboeStale
     reviewWarningCount += 1
@@ -2515,29 +2773,21 @@ else if captureTimeStale
     primaryDiagnosticCode := DIAG_CAPTURE_TIME_STALE
 else if ivDivergenceHigh
     primaryDiagnosticCode := DIAG_IV_DIVERGENCE_HIGH
+else if anchorCaptureDriftHigh
+    primaryDiagnosticCode := DIAG_ANCHOR_CAPTURE_DRIFT
 else if captureTimeBarRelative
     primaryDiagnosticCode := DIAG_CAPTURE_TIME_BAR_RELATIVE
+else if intradayRthAlignmentInfo
+    primaryDiagnosticCode := DIAG_INTRADAY_RTH_ALIGNMENT
 else if diagnosticAutoFeedBestEffort
     primaryDiagnosticCode := DIAG_AUTO_FEED_BEST_EFFORT
 else if diagnosticBenchmarkContextOnly
     primaryDiagnosticCode := DIAG_BENCHMARK_CONTEXT_ONLY
-string primaryDiagnosticScope = f_diagnostic_scope(primaryDiagnosticCode)
-string primaryDiagnosticSeverity = f_diagnostic_severity(primaryDiagnosticCode)
-string primaryDiagnosticAction = f_diagnostic_action(primaryDiagnosticCode)
-string primaryDiagnosticMessage = f_diagnostic_message(primaryDiagnosticCode, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
-string primaryDiagnosticEffect = f_diagnostic_effect(primaryDiagnosticCode)
-string validationMessage = aggregateSymbol + " " + aggregateState
-if str.length(primaryDiagnosticMessage) > 0
-    validationMessage := primaryDiagnosticMessage
-color validationColor = color.rgb(85, 200, 135)
-if aggregateState == AGGREGATE_WAITING
-    validationColor := color.rgb(245, 195, 75)
-else if aggregateState == AGGREGATE_REVIEW
-    validationColor := color.rgb(245, 195, 75)
-else if aggregateState == AGGREGATE_PARTIAL
-    validationColor := color.rgb(250, 150, 70)
-else if aggregateState == AGGREGATE_INVALID
-    validationColor := color.rgb(255, 105, 105)
+string primaryDiagnosticScope = barstate.islast ? f_diagnostic_scope(primaryDiagnosticCode) : ""
+string primaryDiagnosticSeverity = barstate.islast ? f_diagnostic_severity(primaryDiagnosticCode) : ""
+string primaryDiagnosticAction = barstate.islast ? f_diagnostic_action(primaryDiagnosticCode) : ""
+string primaryDiagnosticMessage = barstate.islast ? f_diagnostic_message(primaryDiagnosticCode, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct, anchorCaptureDriftPct, anchorCaptureDriftLimitPct, intradayRthRemainingMinutes, intradayRthSqrtScale) : ""
+string primaryDiagnosticEffect = barstate.islast ? f_diagnostic_effect(primaryDiagnosticCode) : ""
 float upper050 = na
 float lower050 = na
 float upper100 = na
@@ -2549,16 +2799,16 @@ float lower200 = na
 float upper300 = na
 float lower300 = na
 if atmMapValid
-    upper050 := resolvedAnchor + atmUpperSigmaPoints * 0.50
-    lower050 := resolvedAnchor - atmLowerSigmaPoints * 0.50
-    upper100 := resolvedAnchor + atmUpperSigmaPoints
-    lower100 := resolvedAnchor - atmLowerSigmaPoints
-    upper150 := resolvedAnchor + atmUpperSigmaPoints * 1.50
-    lower150 := resolvedAnchor - atmLowerSigmaPoints * 1.50
-    upper200 := resolvedAnchor + atmUpperSigmaPoints * 2.00
-    lower200 := resolvedAnchor - atmLowerSigmaPoints * 2.00
-    upper300 := resolvedAnchor + atmUpperSigmaPoints * 3.00
-    lower300 := resolvedAnchor - atmLowerSigmaPoints * 3.00
+    upper050 := f_sigma_level_price(resolvedAnchor, atmUpperSigmaPoints, 0.50, true, useLogNormalProjection)
+    lower050 := f_sigma_level_price(resolvedAnchor, atmLowerSigmaPoints, 0.50, false, useLogNormalProjection)
+    upper100 := f_sigma_level_price(resolvedAnchor, atmUpperSigmaPoints, 1.00, true, useLogNormalProjection)
+    lower100 := f_sigma_level_price(resolvedAnchor, atmLowerSigmaPoints, 1.00, false, useLogNormalProjection)
+    upper150 := f_sigma_level_price(resolvedAnchor, atmUpperSigmaPoints, 1.50, true, useLogNormalProjection)
+    lower150 := f_sigma_level_price(resolvedAnchor, atmLowerSigmaPoints, 1.50, false, useLogNormalProjection)
+    upper200 := f_sigma_level_price(resolvedAnchor, atmUpperSigmaPoints, 2.00, true, useLogNormalProjection)
+    lower200 := f_sigma_level_price(resolvedAnchor, atmLowerSigmaPoints, 2.00, false, useLogNormalProjection)
+    upper300 := f_sigma_level_price(resolvedAnchor, atmUpperSigmaPoints, 3.00, true, useLogNormalProjection)
+    lower300 := f_sigma_level_price(resolvedAnchor, atmLowerSigmaPoints, 3.00, false, useLogNormalProjection)
 float currentSigmaPosition = na
 float movementDistancePct = na
 float consumptionSigmaPoints = na
@@ -2576,7 +2826,10 @@ else if consumptionReference == CONSUMPTION_VIX
     consumptionSigmaPoints := vixSigmaPoints
     consumptionReferenceValid := vixMapValid
 if consumptionReferenceValid and movementMetricsEnabled and consumptionSigmaPoints != 0.0
-    currentSigmaPosition := (close - resolvedAnchor) / consumptionSigmaPoints
+    if useLogNormalProjection and not na(close) and close > 0.0 and not na(resolvedAnchor) and resolvedAnchor > 0.0
+        currentSigmaPosition := math.log(close / resolvedAnchor) / (consumptionSigmaPoints / resolvedAnchor)
+    else
+        currentSigmaPosition := (close - resolvedAnchor) / consumptionSigmaPoints
     movementDistancePct := math.abs(currentSigmaPosition) * 100.0
 string volatilityRegime = "N/A"
 string consumptionStatus = "N/A"
@@ -2613,107 +2866,36 @@ if not consumptionUsesFixedAtmMap
     contextMetricRowLabel := "SESSION • Distance Context"
     regimeMetricRowLabel := "SESSION • Distance Regime"
 bool anyAtmAlertEnabled = enableCrossAbove050 or enableCrossBelow050 or enableCrossAbove100 or enableCrossBelow100 or enableCrossAbove150 or enableCrossBelow150 or enableCrossAbove200 or enableCrossBelow200 or enableReentryBelow100 or enableReentryAbove100
-int enabledAtmAlertCount = 0
-if enableCrossAbove050
-    enabledAtmAlertCount += 1
-if enableCrossBelow050
-    enabledAtmAlertCount += 1
-if enableCrossAbove100
-    enabledAtmAlertCount += 1
-if enableCrossBelow100
-    enabledAtmAlertCount += 1
-if enableCrossAbove150
-    enabledAtmAlertCount += 1
-if enableCrossBelow150
-    enabledAtmAlertCount += 1
-if enableCrossAbove200
-    enabledAtmAlertCount += 1
-if enableCrossBelow200
-    enabledAtmAlertCount += 1
-if enableReentryBelow100
-    enabledAtmAlertCount += 1
-if enableReentryAbove100
-    enabledAtmAlertCount += 1
-string compactSessionTag = mapMode == MAP_NEXT ? "NEXT" : "CURRENT"
-string compactSessionValue = mapMode == MAP_NEXT ? "Next" : "Current"
-if expirationValid and not na(expirationCalendarDte)
-    compactSessionValue := expirationLabel + " · " + str.tostring(expirationCalendarDte) + "DTE"
-string enabledMapsDisplay = f_enabled_maps_display(displayAtmMap, displayVix1dMap, displayVixMap)
-string componentSummaryDisplay = f_component_summary(atmComponentAvailability, vix1dComponentAvailability, vixComponentAvailability)
-if str.length(componentSummaryDisplay) == 0
-    componentSummaryDisplay := "None enabled"
-string compactAnchorValue = f_number(resolvedAnchor, "0.00")
-string compactAnchorContext = f_compact_anchor_source(resolvedAnchorSource)
-string compactAtmIvValue = f_number(finalDailyAtmIvPct, "0.0000") + "%"
-if atmMapShape == ATM_SHAPE_ASYMMETRIC
-    compactAtmIvValue := "C " + f_number(callDailyAtmIvPct, "0.0000") + "% / P " + f_number(putDailyAtmIvPct, "0.0000") + "%"
-string compactAtmIvContext = "Manual · time missing"
-if ivCaptureTime != 0
-    compactAtmIvContext := str.format_time(ivCaptureTime, "HH:mm", automaticRthTimezone)
-    if captureTimeBarRelative
-        compactAtmIvContext := compactAtmIvContext + " · BAR-RELATIVE"
-    else if not na(ivCaptureAgeMinutes)
-        compactAtmIvContext := compactAtmIvContext + " · " + f_number(ivCaptureAgeMinutes, "0.0") + " min"
-    else
-        compactAtmIvContext := compactAtmIvContext + " · RTH time"
-string compactAtmMoveValue = "±" + f_number(atmSigmaSymmetricPoints, "0.00") + " pt"
-if atmMapShape == ATM_SHAPE_ASYMMETRIC
-    compactAtmMoveValue := "+" + f_number(atmUpperSigmaPoints, "0.00") + " / −" + f_number(atmLowerSigmaPoints, "0.00") + " pt"
-string compactAtmMoveContext = f_number(finalDailyAtmIvPct, "0.00") + "% · " + f_number(lower100, "0.00") + "/" + f_number(upper100, "0.00")
-string compactVix1dValue = "±" + f_number(vix1dSigmaPoints, "0.00") + " pt"
-string compactVix1dContext = f_number(vix1dValue, "0.00") + " · " + f_number(vix1dDailyEquivalentPct, "0.0000") + "%"
-string compactVixValue = "±" + f_number(vixSigmaPoints, "0.00") + " pt"
-string compactVixContext = f_number(vixValue, "0.00") + " · " + f_number(vixDailyEquivalentPct, "0.0000") + "%"
-string compactLocationValue = f_signed(currentSigmaPosition, "0.00") + "σ"
-string compactLocationReference = "ATM"
-if consumptionReference == CONSUMPTION_VIX1D
-    compactLocationReference := "1D"
-else if consumptionReference == CONSUMPTION_VIX
-    compactLocationReference := "VIX"
-string compactLocationContext = volatilityRegime + " · " + compactLocationReference
-string compactWaitingContext = "Await required data"
-if primaryDiagnosticCode == DIAG_WAIT_RTH_CLOSE
-    compactWaitingContext := "Await confirmed Anchor"
-else if primaryDiagnosticCode == DIAG_WAIT_HOST_UPDATE
-    compactWaitingContext := "Await host bar update"
-else if primaryDiagnosticCode == DIAG_WAIT_CBOE_FINAL
-    compactWaitingContext := "Await exact CBOE final"
-string compactInvalidContext = "Enabled maps unavailable"
-if primaryDiagnosticCode == DIAG_CHART_NON_STANDARD
-    compactInvalidContext := "Non-standard chart"
-else if primaryDiagnosticCode == DIAG_NO_MAP_SELECTED
-    compactInvalidContext := "No map selected"
-else if primaryDiagnosticCode == DIAG_ANCHOR_TIMEFRAME_UNSUPPORTED
-    compactInvalidContext := "Unsupported Anchor timeframe"
-else if primaryDiagnosticCode == DIAG_ANCHOR_INVALID
-    compactInvalidContext := "Anchor unavailable"
+int enabledAtmAlertCount = (enableCrossAbove050 ? 1 : 0) + (enableCrossBelow050 ? 1 : 0) + (enableCrossAbove100 ? 1 : 0) + (enableCrossBelow100 ? 1 : 0) + (enableCrossAbove150 ? 1 : 0) + (enableCrossBelow150 ? 1 : 0) + (enableCrossAbove200 ? 1 : 0) + (enableCrossBelow200 ? 1 : 0) + (enableReentryBelow100 ? 1 : 0) + (enableReentryAbove100 ? 1 : 0)
 bool newDailySession = timeframe.change("D")
 var int sessionStartBar = na
 if na(sessionStartBar) or newDailySession
     sessionStartBar := bar_index
 bool inPremarketSession = chartContextSupported and configuredPremarketBar
 bool newPremarketSession = firstPremarketBar
-int structureCalendarDate = year(time, premarketTimezone) * 10000 + month(time, premarketTimezone) * 100 + dayofmonth(time, premarketTimezone)
-bool newStructureCalendarDate = barstate.isfirst or ta.change(structureCalendarDate) != 0
+var int prevStructureCalendarDate = na
 var float premarketHigh = na
 var float premarketLow = na
-if newStructureCalendarDate
-    premarketHigh := na
-    premarketLow := na
-if newPremarketSession
-    premarketHigh := high
-    premarketLow := low
-else if inPremarketSession
-    if na(premarketHigh)
+if premarketInputsActive
+    int structureCalendarDate = year(time, premarketTimezone) * 10000 + month(time, premarketTimezone) * 100 + dayofmonth(time, premarketTimezone)
+    bool newStructureCalendarDate = na(prevStructureCalendarDate) or structureCalendarDate != prevStructureCalendarDate
+    prevStructureCalendarDate := structureCalendarDate
+    if newStructureCalendarDate
+        premarketHigh := na
+        premarketLow := na
+    if newPremarketSession
         premarketHigh := high
-    else
-        premarketHigh := math.max(premarketHigh, high)
+        premarketLow := low
+    else if inPremarketSession
+        if na(premarketHigh)
+            premarketHigh := high
+        else
+            premarketHigh := math.max(premarketHigh, high)
     if na(premarketLow)
         premarketLow := low
-    else
-        premarketLow := math.min(premarketLow, low)
+        else
+            premarketLow := math.min(premarketLow, low)
 var array<float> sigmaMultipliers = array.from(0.25, 0.50, 0.75, 1.00, 1.25, 1.50, 1.75, 2.00, 2.50, 3.00)
-var array<string> sigmaTexts = array.from("0.25", "0.50", "0.75", "1", "1.25", "1.50", "1.75", "2", "2.50", "3")
 var array<bool> sigmaVisibility = array.from(presetShows025, presetShows050, presetShows075, presetShows100, presetShows125, presetShows150, presetShows175, presetShows200, presetShows250, presetShows300)
 var array<line> sigmaLines = array.new_line(0)
 var array<label> sigmaLabels = array.new_label(0)
@@ -2745,6 +2927,13 @@ var array<int> zonePlanTransparencies = array.new_int(0)
 var line anchorLine = na
 var label anchorLabel = na
 var label statusBadge = na
+var bool prevBadgeInitialized = false
+var bool prevBadgeVisible = false
+var int prevBadgeBar = na
+var float prevBadgeClose = na
+var bool prevBadgeBelowBar = false
+var string prevBadgeText = ""
+var string prevBadgeState = ""
 var array<label> chartLabelHandles = array.new_label(0)
 var array<bool> chartLabelVisibility = array.new_bool(0)
 var line pdhLine = na
@@ -2755,13 +2944,19 @@ var label pdhLabel = na
 var label pdlLabel = na
 var label pmhLabel = na
 var label pmlLabel = na
-string dashboardPosition = f_dashboard_position(dashboardPositionInput)
+var string dashboardPosition = f_dashboard_position(dashboardPositionInput)
 var table dashboard = na
 var array<string> dashboardRowKinds = array.new_string(0)
 var array<string> dashboardRowFields = array.new_string(0)
 var array<string> dashboardRowValues = array.new_string(0)
 var array<string> dashboardRowContexts = array.new_string(0)
 var array<string> dashboardRowRoles = array.new_string(0)
+var array<string> dashboardCachedKinds = array.new_string(0)
+var array<string> dashboardCachedFields = array.new_string(0)
+var array<string> dashboardCachedValues = array.new_string(0)
+var array<string> dashboardCachedContexts = array.new_string(0)
+var array<string> dashboardCachedRoles = array.new_string(0)
+var string dashboardCachedStyleKey = ""
 var array<string> dashboardFactSections = array.new_string(0)
 var array<string> dashboardFactKinds = array.new_string(0)
 var array<string> dashboardFactFields = array.new_string(0)
@@ -2775,6 +2970,7 @@ if enableDashboard and na(dashboard)
 if not enableDashboard and not na(dashboard)
     table.delete(dashboard)
     dashboard := na
+    dashboardCachedStyleKey := ""
 if barstate.islast
     if na(anchorLine)
         anchorLine := line.new(bar_index, close, bar_index, close, xloc = xloc.bar_index, extend = extend.none)
@@ -2844,8 +3040,8 @@ if barstate.islast
     for levelIndex = 0 to 9
         float multiplier = array.get(sigmaMultipliers, levelIndex)
         bool levelEnabled = array.get(sigmaVisibility, levelIndex)
-        float upperCandidatePrice = atmMapValid ? resolvedAnchor + atmUpperSigmaPoints * multiplier : float(na)
-        float lowerCandidatePrice = atmMapValid ? resolvedAnchor - atmLowerSigmaPoints * multiplier : float(na)
+        float upperCandidatePrice = atmMapValid ? f_sigma_level_price(resolvedAnchor, atmUpperSigmaPoints, multiplier, true, useLogNormalProjection) : float(na)
+        float lowerCandidatePrice = atmMapValid ? f_sigma_level_price(resolvedAnchor, atmLowerSigmaPoints, multiplier, false, useLogNormalProjection) : float(na)
         bool candidateEligible = displayAtmMap and atmMapValid and levelEnabled
         array.push(atmLineCandidatePrices, upperCandidatePrice)
         array.push(atmLineCandidatePrices, lowerCandidatePrice)
@@ -2856,31 +3052,22 @@ if barstate.islast
     [atmEmphasisFirstIndex, atmEmphasisSecondIndex] = f_resolve_atm_line_visibility(atmLineScopeVisibility, atmLineCandidatePrices, atmLineCandidateMagnitudes, atmLineBaseEligibility, close, chartLevelScope, atmUpperSigmaPoints, atmLowerSigmaPoints, maxVisibleDistanceSigma)
     for levelIndex = 0 to 9
         float multiplier = array.get(sigmaMultipliers, levelIndex)
-        string sigmaText = array.get(sigmaTexts, levelIndex)
         bool levelEnabled = array.get(sigmaVisibility, levelIndex)
         float upperLevelPrice = na
         float lowerLevelPrice = na
-        float upperLevelDistance = na
-        float lowerLevelDistance = na
         if atmMapValid
-            upperLevelDistance := atmUpperSigmaPoints * multiplier
-            lowerLevelDistance := atmLowerSigmaPoints * multiplier
-            upperLevelPrice := resolvedAnchor + upperLevelDistance
-            lowerLevelPrice := resolvedAnchor - lowerLevelDistance
+            upperLevelPrice := f_sigma_level_price(resolvedAnchor, atmUpperSigmaPoints, multiplier, true, useLogNormalProjection)
+            lowerLevelPrice := f_sigma_level_price(resolvedAnchor, atmLowerSigmaPoints, multiplier, false, useLogNormalProjection)
         float upperVix1dLevelPrice = na
         float lowerVix1dLevelPrice = na
-        float vix1dLevelDistance = na
         if vix1dMapValid
-            vix1dLevelDistance := vix1dSigmaPoints * multiplier
-            upperVix1dLevelPrice := resolvedAnchor + vix1dLevelDistance
-            lowerVix1dLevelPrice := resolvedAnchor - vix1dLevelDistance
+            upperVix1dLevelPrice := f_sigma_level_price(resolvedAnchor, vix1dSigmaPoints, multiplier, true, useLogNormalProjection)
+            lowerVix1dLevelPrice := f_sigma_level_price(resolvedAnchor, vix1dSigmaPoints, multiplier, false, useLogNormalProjection)
         float upperVixLevelPrice = na
         float lowerVixLevelPrice = na
-        float vixLevelDistance = na
         if vixMapValid
-            vixLevelDistance := vixSigmaPoints * multiplier
-            upperVixLevelPrice := resolvedAnchor + vixLevelDistance
-            lowerVixLevelPrice := resolvedAnchor - vixLevelDistance
+            upperVixLevelPrice := f_sigma_level_price(resolvedAnchor, vixSigmaPoints, multiplier, true, useLogNormalProjection)
+            lowerVixLevelPrice := f_sigma_level_price(resolvedAnchor, vixSigmaPoints, multiplier, false, useLogNormalProjection)
         color levelColor = intermediateColor
         int levelWidth = intermediateWidth
         string levelStyle = intermediateStyle
@@ -2946,20 +3133,32 @@ if barstate.islast
     f_apply_label_plan(chartLabelHandles, chartLinePlanPrices, chartLabelVisibility, labelBar, resolvedAnchor, close, syminfo.mintick, resolvedAnchorSource, labelMode, labelSize, showPriceDistance, dashboardPrimaryTextColor, dashboardMutedTextColor)
     bool badgeVisible = onChartStatusMode != STATUS_OFF and (aggregateState == AGGREGATE_INVALID or aggregateState == AGGREGATE_PARTIAL or onChartStatusMode == STATUS_WARNINGS_ERRORS and (aggregateState == AGGREGATE_WAITING or aggregateState == AGGREGATE_REVIEW))
     string badgeAction = primaryDiagnosticAction
-    if aggregateState == AGGREGATE_PARTIAL
+    if badgeVisible and aggregateState == AGGREGATE_PARTIAL
         string badgeComponents = f_dashboard_join(f_badge_component("ATM", atmComponentAvailability), f_badge_component("VIX1D", vix1dComponentAvailability), "; ")
         badgeComponents := f_dashboard_join(badgeComponents, f_badge_component("VIX", vixComponentAvailability), "; ")
         badgeAction := badgeComponents + " · " + primaryDiagnosticAction
     string badgeText = badgeVisible ? aggregateSymbol + " " + aggregateState + " · " + badgeAction : ""
-    label.set_xy(statusBadge, bar_index, close)
-    label.set_yloc(statusBadge, enableDashboard and str.startswith(dashboardPositionInput, "Top") ? yloc.belowbar : yloc.abovebar)
-    label.set_style(statusBadge, label.style_label_center)
-    label.set_size(statusBadge, size.tiny)
-    label.set_textalign(statusBadge, text.align_center)
-    label.set_text(statusBadge, badgeText)
-    label.set_tooltip(statusBadge, "")
-    label.set_color(statusBadge, badgeVisible ? f_dashboard_status_background(aggregateState, resolvedTheme) : color.new(color.black, 100))
-    label.set_textcolor(statusBadge, badgeVisible ? f_dashboard_status_text(aggregateState, resolvedTheme) : color.new(color.white, 100))
+    bool badgeBelowBar = enableDashboard and str.startswith(dashboardPositionInput, "Top")
+    bool badgePriceChanged = na(close) != na(prevBadgeClose) or (not na(close) and close != prevBadgeClose)
+    bool badgeNeedsUpdate = not prevBadgeInitialized or badgeVisible != prevBadgeVisible or (badgeVisible and (bar_index != prevBadgeBar or badgePriceChanged or badgeBelowBar != prevBadgeBelowBar or badgeText != prevBadgeText or aggregateState != prevBadgeState))
+    if badgeNeedsUpdate
+        label.set_xy(statusBadge, bar_index, close)
+        label.set_yloc(statusBadge, enableDashboard and str.startswith(dashboardPositionInput, "Top") ? yloc.belowbar : yloc.abovebar)
+        if not prevBadgeInitialized
+            label.set_style(statusBadge, label.style_label_center)
+            label.set_size(statusBadge, size.tiny)
+            label.set_textalign(statusBadge, text.align_center)
+            label.set_tooltip(statusBadge, "")
+        label.set_text(statusBadge, badgeText)
+        label.set_color(statusBadge, badgeVisible ? f_dashboard_status_background(aggregateState, resolvedTheme) : color.new(color.black, 100))
+        label.set_textcolor(statusBadge, badgeVisible ? f_dashboard_status_text(aggregateState, resolvedTheme) : color.new(color.white, 100))
+        prevBadgeInitialized := true
+        prevBadgeVisible := badgeVisible
+        prevBadgeBar := bar_index
+        prevBadgeClose := close
+        prevBadgeBelowBar := badgeBelowBar
+        prevBadgeText := badgeText
+        prevBadgeState := aggregateState
     f_zone_plan_reset(zonePlanLeftBars, zonePlanRightBars, zonePlanTops, zonePlanBottoms, zonePlanVisible, zonePlanColors, zonePlanTransparencies, lineLeftBar, lineRightBar, close, balanceZoneColor)
     bool zoneGeometryVisible = enableZoneShading and displayAtmMap and atmMapValid
     f_zone_plan_set(zonePlanLeftBars, zonePlanRightBars, zonePlanTops, zonePlanBottoms, zonePlanVisible, zonePlanColors, zonePlanTransparencies, 0, lineLeftBar, lineRightBar, upper050, lower050, zoneGeometryVisible and f_zone_selected(sigmaZoneFill, 0), balanceZoneColor, zoneTransparency)
@@ -2973,7 +3172,70 @@ if barstate.islast
     f_zone_plan_set(zonePlanLeftBars, zonePlanRightBars, zonePlanTops, zonePlanBottoms, zonePlanVisible, zonePlanColors, zonePlanTransparencies, 8, lineLeftBar, lineRightBar, lower200, lower300, zoneGeometryVisible and f_zone_selected(sigmaZoneFill, 8), tailZoneColor, zoneTransparency)
     f_apply_zone_plan(zoneBoxes, zonePlanLeftBars, zonePlanRightBars, zonePlanTops, zonePlanBottoms, zonePlanVisible, zonePlanColors, zonePlanTransparencies)
 if enableDashboard and not na(dashboard) and barstate.islast
-    table.clear(dashboard, 0, 0, DASHBOARD_COLUMNS - 1, DASHBOARD_ROWS - 1)
+    string compactSessionTag = mapMode == MAP_NEXT ? "NEXT" : "CURRENT"
+    string compactSessionValue = mapMode == MAP_NEXT ? "Next" : "Current"
+    if expirationValid and not na(expirationCalendarDte)
+        compactSessionValue := resolvedExpirationDisplay + " · " + str.tostring(expirationCalendarDte) + "DTE"
+    string enabledMapsDisplay = f_enabled_maps_display(displayAtmMap, displayVix1dMap, displayVixMap)
+    string componentSummaryDisplay = f_component_summary(atmComponentAvailability, vix1dComponentAvailability, vixComponentAvailability)
+    if str.length(componentSummaryDisplay) == 0
+        componentSummaryDisplay := "None enabled"
+    string compactAnchorValue = f_number(resolvedAnchor, "0.00")
+    string compactAnchorContext = f_compact_anchor_source(resolvedAnchorSource)
+    bool atmShapeAsymmetric = atmMapShape == ATM_SHAPE_ASYMMETRIC and not usingStraddleMethod
+    string compactAtmIvValue = f_number(finalDailyAtmIvPct, "0.0000") + "%"
+    if atmShapeAsymmetric
+        compactAtmIvValue := "C " + f_number(callDailyAtmIvPct, "0.0000") + "% / P " + f_number(putDailyAtmIvPct, "0.0000") + "%"
+    string compactAtmIvContext = "Manual · time missing"
+    if ivCaptureTime != 0
+        compactAtmIvContext := str.format_time(ivCaptureTime, "HH:mm", automaticRthTimezone)
+        if captureTimeBarRelative
+            compactAtmIvContext := compactAtmIvContext + " · BAR-RELATIVE"
+        else if not na(ivCaptureAgeMinutes)
+            compactAtmIvContext := compactAtmIvContext + " · " + f_number(ivCaptureAgeMinutes, "0.0") + " min"
+        else
+            compactAtmIvContext := compactAtmIvContext + " · RTH time"
+    string compactAtmMoveValue = "±" + f_number(atmSigmaSymmetricPoints, "0.00") + " pt"
+    if atmShapeAsymmetric or useLogNormalProjection
+        float atmUpper1sDist = not na(upper100) and not na(resolvedAnchor) ? upper100 - resolvedAnchor : atmUpperSigmaPoints
+        float atmLower1sDist = not na(lower100) and not na(resolvedAnchor) ? resolvedAnchor - lower100 : atmLowerSigmaPoints
+        compactAtmMoveValue := "+" + f_number(atmUpper1sDist, "0.00") + " / −" + f_number(atmLower1sDist, "0.00") + " pt"
+    string compactAtmMoveContext = f_number(finalDailyAtmIvPct, "0.00") + "% · " + f_number(lower100, "0.00") + "/" + f_number(upper100, "0.00")
+    string compactVix1dValue = "±" + f_number(vix1dSigmaPoints, "0.00") + " pt"
+    if useLogNormalProjection and vix1dMapValid
+        float vix1dUpper1sDist = f_sigma_level_price(resolvedAnchor, vix1dSigmaPoints, 1.0, true, true) - resolvedAnchor
+        float vix1dLower1sDist = resolvedAnchor - f_sigma_level_price(resolvedAnchor, vix1dSigmaPoints, 1.0, false, true)
+        compactVix1dValue := "+" + f_number(vix1dUpper1sDist, "0.00") + " / −" + f_number(vix1dLower1sDist, "0.00") + " pt"
+    string compactVix1dContext = f_number(vix1dValue, "0.00") + " · " + f_number(vix1dDailyEquivalentPct, "0.0000") + "%"
+    string compactVixValue = "±" + f_number(vixSigmaPoints, "0.00") + " pt"
+    if useLogNormalProjection and vixMapValid
+        float vixUpper1sDist = f_sigma_level_price(resolvedAnchor, vixSigmaPoints, 1.0, true, true) - resolvedAnchor
+        float vixLower1sDist = resolvedAnchor - f_sigma_level_price(resolvedAnchor, vixSigmaPoints, 1.0, false, true)
+        compactVixValue := "+" + f_number(vixUpper1sDist, "0.00") + " / −" + f_number(vixLower1sDist, "0.00") + " pt"
+    string compactVixContext = f_number(vixValue, "0.00") + " · " + f_number(vixDailyEquivalentPct, "0.0000") + "%"
+    string compactLocationValue = f_signed(currentSigmaPosition, "0.00") + "σ"
+    string compactLocationReference = "ATM"
+    if consumptionReference == CONSUMPTION_VIX1D
+        compactLocationReference := "1D"
+    else if consumptionReference == CONSUMPTION_VIX
+        compactLocationReference := "VIX"
+    string compactLocationContext = volatilityRegime + " · " + compactLocationReference
+    string compactWaitingContext = "Await required data"
+    if primaryDiagnosticCode == DIAG_WAIT_RTH_CLOSE
+        compactWaitingContext := "Await confirmed Anchor"
+    else if primaryDiagnosticCode == DIAG_WAIT_HOST_UPDATE
+        compactWaitingContext := "Await host bar update"
+    else if primaryDiagnosticCode == DIAG_WAIT_CBOE_FINAL
+        compactWaitingContext := "Await exact CBOE final"
+    string compactInvalidContext = "Enabled maps unavailable"
+    if primaryDiagnosticCode == DIAG_CHART_NON_STANDARD
+        compactInvalidContext := "Non-standard chart"
+    else if primaryDiagnosticCode == DIAG_NO_MAP_SELECTED
+        compactInvalidContext := "No map selected"
+    else if primaryDiagnosticCode == DIAG_ANCHOR_TIMEFRAME_UNSUPPORTED
+        compactInvalidContext := "Unsupported Anchor timeframe"
+    else if primaryDiagnosticCode == DIAG_ANCHOR_INVALID
+        compactInvalidContext := "Anchor unavailable"
     if dashboardDetail == DASHBOARD_COMPACT
         f_resolve_compact_dashboard(
              dashboardRowKinds, dashboardRowFields, dashboardRowValues, dashboardRowContexts, dashboardRowRoles,
@@ -2995,7 +3257,7 @@ if enableDashboard and not na(dashboard) and barstate.islast
             f_dashboard_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, DASH_SECTION_SESSION, DASH_ROW_METRIC, "Anchor", f_number(resolvedAnchor, "0.00"), resolvedAnchorSource, DASH_ROLE_NEUTRAL, "")
         if manualIvContextRelevant
             if expirationValid and not na(expirationCalendarDte)
-                f_dashboard_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, DASH_SECTION_SESSION, DASH_ROW_METRIC, "Expiration", expirationLabel, str.tostring(expirationCalendarDte) + "DTE", DASH_ROLE_NEUTRAL, "")
+                f_dashboard_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, DASH_SECTION_SESSION, DASH_ROW_METRIC, "Expiration", resolvedExpirationDisplay, str.tostring(expirationCalendarDte) + "DTE", DASH_ROLE_NEUTRAL, "")
             else
                 f_dashboard_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, DASH_SECTION_SESSION, DASH_ROW_STATUS, "Expiration", f_state_symbol(SEVERITY_WARNING) + " " + expirationStatus, "See action above", SEVERITY_WARNING, "")
             if atmStrikeProvided
@@ -3011,7 +3273,9 @@ if enableDashboard and not na(dashboard) and barstate.islast
                 string strikeRole = atmStrikeValid ? DASH_ROLE_NEUTRAL : SEVERITY_WARNING
                 f_dashboard_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, DASH_SECTION_SESSION, strikeKind, "ATM Strike", strikeValue, strikeContext, strikeRole, "")
         if manualIvContextRelevant
-            string snapshotMethod = usingDirectMethod ? METHOD_DIRECT : METHOD_ANNUAL + " → Daily"
+            string snapshotMethod = usingDirectMethod ? METHOD_DIRECT : usingAnnualizedMethod ? METHOD_ANNUAL + " → Daily" : METHOD_STRADDLE + " → 1σ"
+            if useLogNormalProjection
+                snapshotMethod := snapshotMethod + " · Log-Normal"
             string captureContext = "Time not provided"
             if ivCaptureTime != 0
                 captureContext := str.format_time(ivCaptureTime, "yyyy-MM-dd HH:mm", automaticRthTimezone)
@@ -3024,10 +3288,12 @@ if enableDashboard and not na(dashboard) and barstate.islast
             f_dashboard_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, DASH_SECTION_IV, DASH_ROW_METRIC, "IV Snapshot", snapshotMethod, captureContext, DASH_ROLE_NEUTRAL, "")
             if ivInputsValid
                 string expandedAtmIvValue = f_number(finalDailyAtmIvPct, "0.0000") + "%"
-                if atmMapShape == ATM_SHAPE_ASYMMETRIC
+                if atmShapeAsymmetric
                     expandedAtmIvValue := "C " + f_number(callDailyAtmIvPct, "0.0000") + "% / P " + f_number(putDailyAtmIvPct, "0.0000") + "%"
                 string expandedAtmIvContext = ""
-                if auditDetail or atmMapShape == ATM_SHAPE_ASYMMETRIC or ivDivergenceHigh
+                if usingStraddleMethod
+                    expandedAtmIvContext := "Straddle " + f_number(atmStraddleMidPts, "0.00") + " pt → 1σ"
+                else if auditDetail or atmShapeAsymmetric or ivDivergenceHigh
                     expandedAtmIvContext := "C " + f_number(callDailyAtmIvPct, "0.0000") + "% · P " + f_number(putDailyAtmIvPct, "0.0000") + "%"
                     if not na(ivDivergencePct)
                         expandedAtmIvContext := expandedAtmIvContext + " · Δ " + f_number(ivDivergencePct, "0.00") + "%"
@@ -3054,8 +3320,8 @@ if enableDashboard and not na(dashboard) and barstate.islast
         for magnitudeIndex = 0 to array.size(sigmaMultipliers) - 1
             if array.get(sigmaVisibility, magnitudeIndex)
                 float magnitude = array.get(sigmaMultipliers, magnitudeIndex)
-                string sigmaLower = f_dashboard_sigma_side(false, magnitude, displayAtmMap, atmMapValid, resolvedAnchor, atmUpperSigmaPoints, atmLowerSigmaPoints, displayVix1dMap, vix1dMapValid, vix1dSigmaPoints, displayVixMap, vixMapValid, vixSigmaPoints)
-                string sigmaUpper = f_dashboard_sigma_side(true, magnitude, displayAtmMap, atmMapValid, resolvedAnchor, atmUpperSigmaPoints, atmLowerSigmaPoints, displayVix1dMap, vix1dMapValid, vix1dSigmaPoints, displayVixMap, vixMapValid, vixSigmaPoints)
+                string sigmaLower = f_dashboard_sigma_side(false, magnitude, displayAtmMap, atmMapValid, resolvedAnchor, atmUpperSigmaPoints, atmLowerSigmaPoints, displayVix1dMap, vix1dMapValid, vix1dSigmaPoints, displayVixMap, vixMapValid, vixSigmaPoints, useLogNormalProjection)
+                string sigmaUpper = f_dashboard_sigma_side(true, magnitude, displayAtmMap, atmMapValid, resolvedAnchor, atmUpperSigmaPoints, atmLowerSigmaPoints, displayVix1dMap, vix1dMapValid, vix1dSigmaPoints, displayVixMap, vixMapValid, vixSigmaPoints, useLogNormalProjection)
                 if str.length(sigmaLower) > 0 or str.length(sigmaUpper) > 0
                     bool majorMagnitude = magnitude == 1.0 or magnitude == 2.0 or magnitude == 3.0
                     string sigmaSection = majorMagnitude ? DASH_SECTION_SIGMA_MAJOR : DASH_SECTION_SIGMA_INTERMEDIATE
@@ -3123,6 +3389,7 @@ if enableDashboard and not na(dashboard) and barstate.islast
         f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, captureTimeFuture, DIAG_CAPTURE_TIME_FUTURE, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
         f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, captureTimeStale, DIAG_CAPTURE_TIME_STALE, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
         f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, ivDivergenceHigh, DIAG_IV_DIVERGENCE_HIGH, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
+        f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, anchorCaptureDriftHigh, DIAG_ANCHOR_CAPTURE_DRIFT, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct, driftPct = anchorCaptureDriftPct, driftLimitPct = anchorCaptureDriftLimitPct)
         f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, diagnosticCboeFinalizationTfUnsupported, DIAG_CBOE_FINALIZATION_TF_UNSUPPORTED, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
         f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, diagnosticCboeSourceTfInvalid, DIAG_CBOE_SOURCE_TF_INVALID, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
         f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, diagnosticCboeFinalTimeMisaligned, DIAG_CBOE_FINAL_TIME_MISALIGNED, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
@@ -3137,6 +3404,7 @@ if enableDashboard and not na(dashboard) and barstate.islast
         f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, diagnosticCustomVolSource, DIAG_CUSTOM_VOL_SOURCE, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
         f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, diagnosticContextThresholdsInvalid, DIAG_CONTEXT_THRESHOLDS_INVALID, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
         f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, captureTimeBarRelative, DIAG_CAPTURE_TIME_BAR_RELATIVE, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
+        f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, intradayRthAlignmentInfo, DIAG_INTRADAY_RTH_ALIGNMENT, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct, rthRemainingMinutes = intradayRthRemainingMinutes, rthSqrtScale = intradayRthSqrtScale)
         f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, diagnosticAutoFeedBestEffort, DIAG_AUTO_FEED_BEST_EFFORT, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
         f_dashboard_diagnostic_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, diagnosticBenchmarkContextOnly, DIAG_BENCHMARK_CONTEXT_ONLY, ivCaptureAgeMinutes, ivCaptureMaxAgeMinutes, ivDivergencePct, callPutIvDivergenceLimitPct)
         if anyAtmAlertEnabled
@@ -3152,10 +3420,14 @@ if enableDashboard and not na(dashboard) and barstate.islast
              componentSummaryDisplay, componentPrimaryDisplay, componentContextDisplay,
              expandedSessionTitle, compactWaitingContext, compactInvalidContext,
              customDashboardSession, customDashboardIv, customDashboardSigma, customDashboardReferences, customDashboardValidation, customDashboardDiagnostics)
-    f_dashboard_paint_plan(
-         dashboard, dashboardRowKinds, dashboardRowFields, dashboardRowValues, dashboardRowContexts, dashboardRowRoles,
-         dashboardSize, resolvedTheme, dashboardSurfaceColor, dashboardPrimaryTextColor, dashboardMutedTextColor,
-         dashboardBackgroundTransparency)
+    string dashboardStyleKey = dashboardSize + "|" + resolvedTheme + "|" + str.tostring(dashboardBackgroundTransparency)
+    if f_dashboard_plan_changed(dashboardRowKinds, dashboardRowFields, dashboardRowValues, dashboardRowContexts, dashboardRowRoles, dashboardCachedKinds, dashboardCachedFields, dashboardCachedValues, dashboardCachedContexts, dashboardCachedRoles, dashboardStyleKey, dashboardCachedStyleKey)
+        dashboardCachedStyleKey := dashboardStyleKey
+        table.clear(dashboard, 0, 0, DASHBOARD_COLUMNS - 1, DASHBOARD_ROWS - 1)
+        f_dashboard_paint_plan(
+             dashboard, dashboardRowKinds, dashboardRowFields, dashboardRowValues, dashboardRowContexts, dashboardRowRoles,
+             dashboardSize, resolvedTheme, dashboardSurfaceColor, dashboardPrimaryTextColor, dashboardMutedTextColor,
+             dashboardBackgroundTransparency)
 bool rawCrossAbove050 = ta.crossover(close, upper050)
 bool rawCrossBelow050 = ta.crossunder(close, lower050)
 bool rawCrossAbove100 = ta.crossover(close, upper100)

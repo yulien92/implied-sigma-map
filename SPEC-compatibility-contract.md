@@ -8,7 +8,7 @@
 
 **Approval record:** The user approved this specification on 4 Sep 2026. Its frozen contracts now govern all downstream UI/UX specifications unless an explicit amendment is separately approved.
 
-**Amendment record:** `CU-A01` was approved on 4 Sep 2026 through [SPEC-chart-ui.md](SPEC-chart-ui.md). It permits one additional persistent label exclusively for the on-chart status badge in the successor UI build; declared limits and all other resource contracts remain unchanged.
+**Amendment record:** `CU-A01` was approved on 4 Sep 2026 through [SPEC-chart-ui.md](SPEC-chart-ui.md). It permits one additional persistent label exclusively for the on-chart status badge in the successor UI build; declared limits and all other resource contracts remain unchanged. `CC-A02` was approved on 26 Dec 2026 for `2.0.0-rc.2`: while the VIX reference price map and VIX movement-metric denominator retain the `sqrt(365)` calendar-day equivalent (`VIX_CALENDAR_DAYS`), cross-horizon relative-volatility comparisons (`atmVixRatio`, `vix1dVixRatio`, and `atmVixSpreadPct`) normalize VIX onto the homogeneous `sqrt(252)` business-day basis (`VIX1D_BUSINESS_DAYS`) so flat annualized volatility resolves to `1.00×` and `0.0000%` spread instead of a `sqrt(365 / 252)` (`≈ 1.2035×`) time-unit bias. `CC-A03` was approved on 28 Dec 2026 for `2.0.0-rc.3`: adds a symmetric `ATM Straddle Mid (pts)` input method (`1σ = Straddle Mid × sqrt(π / 2)`, `Daily ATM IV % = (1σ / Anchor) × 100`) and quick `0DTE (Session Date)` / `1DTE (Next Weekday)` expiration presets alongside `Custom (YYYY-MM-DD)` while preserving the ten-row Quick Setup layout, existing defaults, fail-closed guards, and drawing/request/alert budgets. `CC-A04` was approved on 28 Dec 2026 for `2.0.0-rc.4`: permits behavior-preserving engine optimizations inside the CBOE/session layer — gating each of the two `request.security()` calls on its active consumers (`showVixMap or consumptionReference == CONSUMPTION_VIX`, `showVix1dMap or consumptionReference == CONSUMPTION_VIX1D`) under Pine v6 dynamic requests, caching `configuredFinalTimestamp` and `automaticRthEndTimestamp` once per calendar day, and initializing constant session/timeframe/symbol/expiration parses once with `var` — without altering any calculated value, timestamp, validity gate, or resource budget. `CC-A05` was approved on 29 Dec 2026 for `2.0.0-rc.5`: adds an optional `Sigma Projection Model` (`Linear` default preserving bit-for-bit 1.5.4 pricing, or `Log-Normal (exp)` projecting `Anchor × exp(±σ × m)` with log-return `currentSigmaPosition = ln(close / Anchor) / σ`) plus two non-blocking diagnostics (`ANCHOR_CAPTURE_DRIFT` warning when `Underlying at IV Capture` diverges from Anchor above `Anchor/Capture Drift Limit (%)`, and `INTRADAY_RTH_ALIGNMENT` informational 0DTE remaining-RTH `√(t/T)` disclosure), expanding the input surface to 110 calls (86 rendered rows, Quick Setup unchanged at 10 rows) and the diagnostic catalog to 34 stable codes without modifying default geometry, validity gates, request counts, or alert contracts.
 
 ## 1. Purpose
 
@@ -68,6 +68,9 @@ Direct Put Daily IV %  = entered Put Daily IV %
 Annualized Call Daily IV % = entered Call Annual IV % / sqrt(Trading Days Per Year)
 Annualized Put Daily IV %  = entered Put Annual IV % / sqrt(Trading Days Per Year)
 
+Straddle 1σ points (CC-A03) = entered ATM Straddle Mid (pts) × sqrt(π / 2)
+Straddle Daily ATM IV %     = (Straddle 1σ points / Anchor) × 100
+
 Average Daily ATM IV % = (Call Daily IV % + Put Daily IV %) / 2
 Average Daily ATM IV decimal = Average Daily ATM IV % / 100
 ```
@@ -91,6 +94,10 @@ Additional invariants:
 - Relative-volatility comparisons use the symmetric Call/Put average even when chart geometry is asymmetric.
 - The supported sigma set remains `0.25, 0.50, 0.75, 1.00, 1.25, 1.50, 1.75, 2.00, 2.50, 3.00`. Presets may hide levels but may not redefine their values.
 - Daily IV inputs must remain positive and at or below the configured sanity ceiling before the ATM map is valid.
+- Under `CC-A03`, `ATM Straddle Mid (pts)` is symmetric by definition, disables Call/Put IV divergence warnings, and validates the derived daily ATM IV percentage against `Maximum Daily ATM IV (%)` once a valid Anchor is resolved.
+- Under `CC-A03`, `Expiration Preset` defaults to `Custom (YYYY-MM-DD)` (preserving manual behavior). `0DTE (Session Date)` resolves to the active session reference date in Current Session or the next weekday in Next Session; `1DTE (Next Weekday)` advances one weekday past the active session date (or two weekdays in Next Session) using noon-anchored calendar arithmetic for DST safety. Exchange holidays remain a manual responsibility via `Custom (YYYY-MM-DD)`.
+- Under `CC-A05`, `Sigma Projection Model` defaults to `Linear` (`Anchor ± 1σ × m`, bit-for-bit identical to 1.5.4). Selecting `Log-Normal (exp)` projects all ATM, VIX1D, and VIX levels geometrically via `Anchor × exp(+σ × m)` and `Anchor × exp(-σ × m)` (preserving positive lower bounds under elevated volatility) and evaluates `currentSigmaPosition` via `ln(close / Anchor) / σ` so `±1.00σ` matches the log-normal bands exactly.
+- Under `CC-A05`, `ANCHOR_CAPTURE_DRIFT` (warning-only) and `INTRADAY_RTH_ALIGNMENT` (informational 0DTE remaining-RTH `√(t/T)` disclosure) obey the warning-only boundary and never alter geometry, source selection, `mapIsValid`, `comparisonAcceptable`, or alert eligibility.
 
 ### 4.2 VIX1D and VIX mathematics
 
@@ -103,7 +110,8 @@ Reference 1σ points = Anchor × corresponding daily decimal
 ```
 
 - VIX1D remains a one-business-day equivalent using 252.
-- VIX remains a calendar-day equivalent using 365.
+- VIX remains a calendar-day equivalent using 365 for its price-level map and VIX Calendar-Day Equivalent movement reference.
+- Under approved amendment `CC-A02` (`2.0.0-rc.2`), cross-horizon relative-volatility ratios and spreads (`ATM / VIX`, `VIX1D / VIX`, and `atmVixSpreadPct`) normalize VIX to a one-business-day equivalent `(VIX value / 100) / sqrt(252)` so comparisons against business-day ATM IV and VIX1D share one time basis.
 - Custom symbols never silently acquire verified Cboe units; they remain explicitly user-verified annualized-percentage sources.
 - Missing, invalid, or misaligned source data produces unavailable affected outputs rather than fabricated or index-paired values. A Current Session fallback may reuse the latest confirmed observation only with its original source timestamp and freshness state; it cannot be relabeled as a new observation or used as an exact Next Session final.
 

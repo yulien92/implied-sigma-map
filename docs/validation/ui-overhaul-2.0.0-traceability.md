@@ -1,7 +1,7 @@
 # RC criterion-level acceptance map
 
-Source under review: `SRC-RC1-T10`, version `2.0.0-rc.1`, canonical SHA-256
-`4615F03735015197CEE147C4E9D1A42AB37ABBBD3835F85FF170FE974E87D225`.
+Source under review: `SRC-RC5-T14`, version `2.0.0-rc.5`, canonical SHA-256
+`A4CE952CD5C3ACA77D663511DE8791C4DC491E68CB7390B5B72F3599CB7B3DBE`.
 
 This is a coverage map, not a pass report. A local assertion does not execute Pine.
 All runtime scenarios below are **BLOCKED** in this session because no browser or

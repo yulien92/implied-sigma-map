@@ -4,6 +4,28 @@ Summary of the most important changes for non-programmer users.
 
 ## [Unreleased]
 
+### 2.0.0-rc.5 — Log-Normal projection model and Anchor/Capture drift & intraday RTH diagnostics (not published)
+
+- Added **Sigma Projection Model** (`Linear` default preserving bit-for-bit 1.5.4 pricing, or `Log-Normal (exp)` projecting `Anchor × exp(±σ × m)` with consistent log-return `currentSigmaPosition = ln(close / Anchor) / σ`) in `08 · Advanced Calculation` (`CC-A05`).
+- Added warning-only `ANCHOR_CAPTURE_DRIFT` diagnostic with **Anchor/Capture Drift Limit (%)** (default `0.75%`) in `06 · Validation & Warnings` to flag material divergence between the active Anchor and **Underlying at IV Capture** without changing geometry, comparisons, or alerts.
+- Added informational `INTRADAY_RTH_ALIGNMENT` disclosure showing remaining minutes to configured RTH close (`16:00 ET`) and `√(t/T)` scaling during `0DTE` Current Session intraday RTH bars while preserving `READY` status and all frozen validity gates (110 inputs, 86 rendered rows, Quick Setup unchanged at 10 rows, 34 catalog codes).
+
+### 2.0.0-rc.4 — Conditional CBOE requests and session/payload caching (not published)
+
+- Conditionally gated the `VIX` and `VIX1D` `request.security()` calls (`CC-A04`) under Pine v6 dynamic requests on their active consumers (`showVixMap` / `showVix1dMap` or matching `Movement Metric Reference`), eliminating unnecessary 1-minute CBOE fetches in ATM-only or single-reference workflows while keeping fail-closed `na` defaults and `lookahead_off`.
+- Cached daily session-close timestamp computation inside `f_cboe_source_payload` (once per calendar day per source series with a 24-hour guard) and cached `automaticRthEndTimestamp` per `automaticSessionDateKey`.
+- Moved constant session-string, timeframe, benchmark-symbol, and custom expiration parses to one-time `var` initialization on bar zero, and gated `f_format_date_key` formatting for `0DTE`/`1DTE` display strings on `barstate.islast`.
+
+### 2.0.0-rc.3 — ATM Straddle Mid mode and quick 0DTE/1DTE expiration presets (not published)
+
+- Added `ATM Straddle Mid (pts)` to `ATM IV Input Method` (`CC-A03`): enters a single combined ATM Call + Put mid price in index points inline with the method selector, resolves symmetric `1σ = Straddle Mid × sqrt(π/2)`, derives equivalent daily ATM IV % for dashboard and VIX comparisons, and preserves the `Maximum Daily ATM IV (%)` sanity ceiling.
+- Added `Expiration Preset` (`Custom (YYYY-MM-DD)`, `0DTE (Session Date)`, `1DTE (Next Weekday)`) inline with `Option Expiration (YYYY-MM-DD)` so 0DTE/1DTE workflows avoid daily manual date typing while keeping Quick Setup at 10 semantic rows and 84 total rendered rows.
+
+### 2.0.0-rc.2 — Homogeneous VIX comparison basis and runtime optimizations (not published)
+
+- Normalized `ATM / VIX` ratio, `ATM / VIX` spread, and `VIX1D / VIX` ratio onto a homogeneous 252-business-day daily basis (`CC-A02`) so flat annualized volatility resolves to `1.00×` and `0.0000%` spread instead of a `×1.2035` business-vs-calendar bias; VIX reference price levels and VIX Calendar-Day Equivalent movement context retain `sqrt(365)`.
+- Cached static theme/role tokens once on bar zero, moved dashboard/diagnostic string formatting to `barstate.islast`, gated premarket calendar parsing on active premarket levels, added dirty-checking for lines, labels, zones, status badge, and dashboard redraws, pruned unused legacy declarations, and optimized same-lane label duplicate checks.
+
 ### 2.0.0-rc.1 — UI/UX overhaul (not published)
 
 - Reorganized Inputs into ten groups, with progressive disclosure and manual IV capture diagnostics.

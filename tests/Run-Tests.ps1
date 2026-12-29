@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param()
 
 Set-StrictMode -Version Latest
@@ -954,7 +954,7 @@ function New-ExpandedDashboardFacts {
     }
 
     return @{
-        Mode = 'Standard'; Version = '2.0.0-rc.1'; Ticker = 'SPX'; SessionTag = 'CURRENT'; SessionTitle = 'Current'; Symbol = '!'; State = 'REVIEW'
+        Mode = 'Standard'; Version = '2.0.0-rc.5'; Ticker = 'SPX'; SessionTag = 'CURRENT'; SessionTitle = 'Current'; Symbol = '!'; State = 'REVIEW'
         Action = 'Verify'; PrimaryCode = 'ATTESTATION_EXPIRATION_MISSING'; PrimaryScope = 'ATM'; PrimaryOwner = 'VALIDATION'; PrimaryBlocking = $false
         PrimaryMessage = 'UNVERIFIED · Confirm IV matches Expiration.'; PrimaryEffect = 'Geometry unchanged; comparison remains unavailable.'; WarningDetail = 'Concise'; ShowReviewWarnings = $true; WarningCount = 2
         InvalidContext = 'Non-standard chart'; WaitingContext = 'Await confirmed Anchor'; ComponentValue = 'ATM ✓'; ComponentContext = '1D ✓ · VIX ✓'
@@ -1150,7 +1150,7 @@ Invoke-ContractTest 'UI-overhaul evidence ledger has exact gate and traceability
 }
 
 Invoke-ContractTest 'RC identity and exact ten-group input inventory are present' {
-    Assert-Equal (Get-PineVersion $canonical) '2.0.0-rc.1' 'Task 3 requires the first approved release-candidate identity.'
+    Assert-Equal (Get-PineVersion $canonical) '2.0.0-rc.5' 'Current working source must carry the approved 2.0.0-rc.5 release-candidate identity.'
     Assert-Matches $canonical '^indicator\("Implied Sigma Map", shorttitle = "Implied Sigma Map",' 'The stable public title or short title changed.'
 
     $expectedGroups = @(
@@ -1180,21 +1180,21 @@ Invoke-ContractTest 'RC identity and exact ten-group input inventory are present
     }
 
     $expectedLabels = @(
-        'Session Map', 'Anchor Source', 'Manual Anchor', 'ATM IV Input Method', 'Call Daily IV (%)', 'Put Daily IV (%)', 'Call Annualized IV (%)', 'Put Annualized IV (%)', 'Option Expiration (YYYY-MM-DD)', 'Strike Validation Reference', 'ATM Strike', 'Underlying at IV Capture', 'IV Capture Time', 'IV Matches Selected Expiration', 'IV Entered From Current Capture',
+        'Session Map', 'Anchor Source', 'Manual Anchor', 'ATM IV Input Method', 'ATM Straddle Mid (pts)', 'Call Daily IV (%)', 'Put Daily IV (%)', 'Call Annualized IV (%)', 'Put Annualized IV (%)', 'Expiration Preset', 'Option Expiration (YYYY-MM-DD)', 'Strike Validation Reference', 'ATM Strike', 'Underlying at IV Capture', 'IV Capture Time', 'IV Matches Selected Expiration', 'IV Entered From Current Capture',
         'Show Dashboard', 'Dashboard Detail', 'Dashboard Position', 'Dashboard Text Size', 'Custom · Session & Contract', 'Custom · IV & Expected Move', 'Custom · Sigma Levels', 'Custom · Reference Levels', 'Custom · Validation', 'Custom · Diagnostics',
         'Show ATM Sigma Map', 'Sigma Symmetry', 'Sigma Level Preset', 'Show Anchor Line', 'Custom · 0.50σ', 'Custom · 1.00σ', 'Custom · 1.50σ', 'Custom · 2.00σ', 'Custom · 3.00σ',
         'Previous Day High (PDH)', 'Previous Day Low (PDL)', 'Premarket High (PMH)', 'Premarket Low (PML)', 'Premarket Session', 'Premarket Timezone',
         'Level Label Content', 'Label Density', 'Label Size', 'Right Label Offset (bars)', 'Show Distance to Price', 'Highlight Nearest Sigma Pair', 'Chart Level Scope', 'Max Visible Distance (σ)', 'Sigma Zone Fill', 'Zone Transparency', 'Show Reference Labels',
-        'IV Capture Max Age (minutes)', 'Call/Put IV Divergence Limit (%)', 'ATM Strike Max Distance (%)', 'Maximum Daily ATM IV (%)', 'On-Chart Status', 'Warning Detail', 'Show Review Warnings in Dashboard',
+        'IV Capture Max Age (minutes)', 'Call/Put IV Divergence Limit (%)', 'ATM Strike Max Distance (%)', 'Anchor/Capture Drift Limit (%)', 'Maximum Daily ATM IV (%)', 'On-Chart Status', 'Warning Detail', 'Show Review Warnings in Dashboard',
         'Show VIX1D Reference Map', 'VIX1D Symbol', 'Show VIX1D Labels', 'Show VIX 30D Reference Map', 'VIX Symbol', 'Show VIX Labels', 'VIX Benchmark Applicability', 'CBOE Feed Profile', 'CBOE Source Timeframe', 'Freshness Buffer (minutes)', 'Delayed Feed (minutes)', 'Catch-Up Buffer (minutes)', 'CBOE Final Session', 'CBOE Timezone', 'Vol Discount Ratio', 'Vol Premium Ratio',
-        'Automatic RTH Session', 'Automatic RTH Timezone', 'Annualization Basis (trading days)', 'Movement Metric Reference', 'Preview Next-Session Movement Metrics',
+        'Automatic RTH Session', 'Automatic RTH Timezone', 'Annualization Basis (trading days)', 'Sigma Projection Model', 'Movement Metric Reference', 'Preview Next-Session Movement Metrics',
         'Visual Style', 'Theme Contrast', 'Anchor Color', 'Sigma Color', 'Intermediate Sigma Color', 'Sigma Line Pattern', 'Sigma Line Weight', 'Sigma Transparency', 'VIX1D Color', 'VIX Color', 'Previous Day Color', 'Premarket Color', 'Reference Line Pattern', 'Reference Line Weight', 'Reference Transparency', 'Dashboard Background Transparency',
         'Alert Confirmation', 'Cross Above +0.50σ', 'Cross Below -0.50σ', 'Cross Above +1.00σ', 'Cross Below -1.00σ', 'Cross Above +1.50σ', 'Cross Below -1.50σ', 'Cross Above +2.00σ', 'Cross Below -2.00σ', 'Re-entry Below +1.00σ', 'Re-entry Above -1.00σ'
     )
     $expectedLabels = @($expectedLabels | ForEach-Object { $_.Replace($mojibakeMiddleDot, [string][char]0x00B7).Replace($mojibakeSigma, [string][char]0x03C3) })
-    Assert-Equal $expectedLabels.Count 106 'The test inventory itself must contain exactly 106 approved labels.'
+    Assert-Equal $expectedLabels.Count 110 'The test inventory itself must contain exactly 110 approved labels.'
     $inputLines = @([regex]::Matches($canonical, '(?m)^(?:bool|int|float|string|color) \w+ = input\.\w+\([^\r\n]*\)$') | ForEach-Object Value)
-    Assert-Equal $inputLines.Count 106 'The successor must expose exactly 106 input calls.'
+    Assert-Equal $inputLines.Count 110 'The successor must expose exactly 110 input calls.'
     $inputText = $inputLines -join "`n"
     foreach ($label in $expectedLabels) {
         Assert-Equal ([regex]::Matches($inputText, '"' + [regex]::Escape($label) + '"').Count) 1 "Approved input label '$label' is missing or duplicated."
@@ -1203,7 +1203,7 @@ Invoke-ContractTest 'RC identity and exact ten-group input inventory are present
 
 Invoke-ContractTest 'RC inputs use exact display inline row and dependency contracts' {
     $inputMatches = [regex]::Matches($canonical, '(?m)^(?:bool|int|float|string|color) (?<variable>\w+) = input\.\w+\((?<arguments>[^\r\n]*)\)$')
-    Assert-Equal $inputMatches.Count 106 'Input contract inspection requires the complete 106-call successor surface.'
+    Assert-Equal $inputMatches.Count 110 'Input contract inspection requires the complete 110-call successor surface.'
     $inputByVariable = @{}
     foreach ($match in $inputMatches) {
         $variable = $match.Groups['variable'].Value
@@ -1215,10 +1215,12 @@ Invoke-ContractTest 'RC inputs use exact display inline row and dependency contr
 
     $activeContracts = [ordered]@{
         manualAnchorPrice = 'usingManualAnchor'
+        atmStraddleMidPts = 'usingStraddleInputMethod'
         callDailyIvPct = 'usingDirectInputMethod'
         putDailyIvPct = 'usingDirectInputMethod'
         callAnnualIvPct = 'usingAnnualizedInputMethod'
         putAnnualIvPct = 'usingAnnualizedInputMethod'
+        expirationLabel = 'usingCustomExpiration'
         ivSnapshotUnderlyingPrice = 'usingCapturedUnderlyingReference'
         dashboardDetail = 'enableDashboard'
         dashboardPositionInput = 'enableDashboard'
@@ -1229,7 +1231,7 @@ Invoke-ContractTest 'RC inputs use exact display inline row and dependency contr
         customDashboardReferences = 'customDashboardActive'
         customDashboardValidation = 'customDashboardActive'
         customDashboardDiagnostics = 'customDashboardActive'
-        atmMapShape = 'showAtmMap'
+        atmMapShape = 'atmShapeInputActive'
         levelPreset = 'anyVolatilityMapEnabled'
         customShow050 = 'customSigmaInputsActive'
         customShow100 = 'customSigmaInputsActive'
@@ -1251,6 +1253,7 @@ Invoke-ContractTest 'RC inputs use exact display inline row and dependency contr
         ivCaptureMaxAgeMinutes = 'captureTimeProvided'
         callPutIvDivergenceLimitPct = 'selectedIvInputsNumericallyValid'
         atmStrikeDistanceThresholdPct = 'atmStrikeProvidedInput'
+        anchorCaptureDriftLimitPct = 'captureUnderlyingProvidedInput'
         showReviewWarningsInDashboard = 'enableDashboard'
         vix1dSymbol = 'showVix1dMap'
         showVix1dLabels = 'showVix1dMap'
@@ -1308,7 +1311,7 @@ Invoke-ContractTest 'RC inputs use exact display inline row and dependency contr
         }
     }
 
-    $expectedInlineIds = @('anchor', 'daily_iv', 'annual_iv', 'contract', 'attestations', 'dashboard_layout', 'custom_1', 'custom_2', 'custom_3', 'custom_sigma_1', 'custom_sigma_2', 'prior_day', 'premarket', 'premarket_config', 'freshness', 'cboe_final', 'ratios', 'alert_050', 'alert_100', 'alert_150', 'alert_200', 'alert_reentry')
+    $expectedInlineIds = @('anchor', 'iv_method', 'daily_iv', 'annual_iv', 'expiration', 'contract', 'attestations', 'dashboard_layout', 'custom_1', 'custom_2', 'custom_3', 'custom_sigma_1', 'custom_sigma_2', 'prior_day', 'premarket', 'premarket_config', 'freshness', 'cboe_final', 'ratios', 'alert_050', 'alert_100', 'alert_150', 'alert_200', 'alert_reentry')
     $inlineConstants = @{}
     foreach ($match in [regex]::Matches($canonical, '(?m)^const string (?<constant>INLINE_\w+) = "(?<id>[a-z0-9_]+)"$')) {
         $inlineConstants[$match.Groups['constant'].Value] = $match.Groups['id'].Value
@@ -1343,7 +1346,7 @@ Invoke-ContractTest 'RC inputs use exact display inline row and dependency contr
         if ($group -eq 'GROUP_QUICK') { $null = $quickRowKeys.Add($rowKey) }
     }
     Assert-Equal $quickRowKeys.Count 10 'Quick Setup must render in exactly ten semantic rows.'
-    Assert-Equal $rowKeys.Count 84 'The approved inline layout must resolve to 84 semantic rows.'
+    Assert-Equal $rowKeys.Count 86 'The approved inline layout must resolve to 86 semantic rows.'
     Assert-True ($rowKeys.Count -le [Math]::Floor(131 * 0.70)) 'Rendered input rows were not reduced by at least 30 percent.'
     foreach ($count in $inlineCounts.Values) { Assert-True ($count -le 4) 'An inline row exceeds the four-control maximum.' }
     Assert-NotMatches ($inputMatches.Value -join "`n") 'Configuration Level|Disable Strict Validation' 'Prohibited configuration-bypass inputs were introduced.'
@@ -1354,11 +1357,13 @@ Invoke-ContractTest 'RC calculation inputs retain approved units defaults option
         'input.string(MAP_CURRENT, "Session Map", options = [MAP_CURRENT, MAP_NEXT]',
         'input.string(ANCHOR_AUTO, "Anchor Source", options = [ANCHOR_AUTO, ANCHOR_MANUAL]',
         'input.float(0.0, "Manual Anchor", minval = 0.0, step = 0.01',
-        'input.string(METHOD_DIRECT, "ATM IV Input Method", options = [METHOD_DIRECT, METHOD_ANNUAL]',
+        'input.string(METHOD_DIRECT, "ATM IV Input Method", options = [METHOD_DIRECT, METHOD_ANNUAL, METHOD_STRADDLE]',
+        'input.float(0.0, "ATM Straddle Mid (pts)", minval = 0.0, step = 0.05',
         'input.float(0.0, "Call Daily IV (%)", minval = 0.0, step = 0.0001',
         'input.float(0.0, "Put Daily IV (%)", minval = 0.0, step = 0.0001',
         'input.float(0.0, "Call Annualized IV (%)", minval = 0.0, step = 0.01',
         'input.float(0.0, "Put Annualized IV (%)", minval = 0.0, step = 0.01',
+        'input.string(EXPIRATION_MODE_CUSTOM, "Expiration Preset", options = [EXPIRATION_MODE_CUSTOM, EXPIRATION_MODE_0DTE, EXPIRATION_MODE_1DTE]',
         'input.string("", "Option Expiration (YYYY-MM-DD)"',
         'input.string(SNAPSHOT_REFERENCE_MANUAL, "Strike Validation Reference", options = [SNAPSHOT_REFERENCE_MANUAL, SNAPSHOT_REFERENCE_ANCHOR]',
         'input.float(0.0, "ATM Strike", minval = 0.0, step = 0.01',
@@ -1367,6 +1372,7 @@ Invoke-ContractTest 'RC calculation inputs retain approved units defaults option
         'input.int(15, "IV Capture Max Age (minutes)", minval = 1, maxval = 240',
         'input.float(25.0, "Call/Put IV Divergence Limit (%)", minval = 0.0, maxval = 200.0, step = 1.0',
         'input.float(0.50, "ATM Strike Max Distance (%)", minval = 0.05, maxval = 10.0, step = 0.05',
+        'input.float(0.75, "Anchor/Capture Drift Limit (%)", minval = 0.05, maxval = 10.0, step = 0.05',
         'input.float(10.0, "Maximum Daily ATM IV (%)", minval = 0.10, maxval = 100.0, step = 0.10',
         'input.timeframe("1", "CBOE Source Timeframe", options = ["1", "3", "5"]',
         'input.int(2, "Freshness Buffer (minutes)", minval = 0, maxval = 15',
@@ -1376,7 +1382,8 @@ Invoke-ContractTest 'RC calculation inputs retain approved units defaults option
         'input.float(0.80, "Vol Discount Ratio", minval = 0.01, step = 0.05',
         'input.float(1.20, "Vol Premium Ratio", minval = 0.01, step = 0.05',
         'input.session("0930-1600", "Automatic RTH Session"',
-        'input.int(252, "Annualization Basis (trading days)", minval = 1, maxval = 366'
+        'input.int(252, "Annualization Basis (trading days)", minval = 1, maxval = 366',
+        'input.string(PROJECTION_LINEAR, "Sigma Projection Model", options = [PROJECTION_LINEAR, PROJECTION_LOGNORMAL]'
     )) {
         Assert-True ($canonical.Contains($requiredContract)) "Missing calculation-bearing input contract: $requiredContract"
     }
@@ -1510,12 +1517,12 @@ Invoke-ContractTest 'Primary diagnostic priority enforces every critical cascade
 Invoke-ContractTest 'Diagnostic catalog and status pipeline are centralized and one way' {
     $diagnosticCodes = @(
         'CHART_NON_STANDARD', 'ANCHOR_TIMEFRAME_UNSUPPORTED', 'NO_MAP_SELECTED', 'WAIT_RTH_CLOSE', 'ANCHOR_INVALID',
-        'ATM_IV_INVALID', 'EXPIRATION_MISSING', 'EXPIRATION_INVALID', 'STRIKE_REFERENCE_MISSING', 'STRIKE_DISTANCE_EXCEEDED', 'ATTESTATION_EXPIRATION_MISSING', 'ATTESTATION_CAPTURE_MISSING', 'CAPTURE_TIME_MISSING', 'CAPTURE_TIME_STALE', 'CAPTURE_TIME_FUTURE', 'CAPTURE_TIME_BAR_RELATIVE', 'IV_DIVERGENCE_HIGH',
+        'ATM_IV_INVALID', 'EXPIRATION_MISSING', 'EXPIRATION_INVALID', 'STRIKE_REFERENCE_MISSING', 'STRIKE_DISTANCE_EXCEEDED', 'ATTESTATION_EXPIRATION_MISSING', 'ATTESTATION_CAPTURE_MISSING', 'CAPTURE_TIME_MISSING', 'CAPTURE_TIME_STALE', 'CAPTURE_TIME_FUTURE', 'CAPTURE_TIME_BAR_RELATIVE', 'IV_DIVERGENCE_HIGH', 'ANCHOR_CAPTURE_DRIFT', 'INTRADAY_RTH_ALIGNMENT',
         'CBOE_FINALIZATION_TF_UNSUPPORTED', 'CBOE_SOURCE_TF_INVALID', 'CBOE_FINAL_TIME_MISALIGNED', 'WAIT_HOST_UPDATE', 'WAIT_CBOE_FINAL', 'VIX1D_UNAVAILABLE', 'VIX_UNAVAILABLE', 'CBOE_STALE', 'CBOE_EXPECTED_DELAY', 'CBOE_SOURCE_MISMATCH', 'CBOE_HISTORICAL_UNVERIFIED', 'CUSTOM_VOL_SOURCE',
         'CONTEXT_THRESHOLDS_INVALID', 'AUTO_FEED_BEST_EFFORT', 'BENCHMARK_CONTEXT_ONLY'
     )
-    Assert-Equal ($diagnosticCodes | Sort-Object -Unique).Count 32 'The approved catalog must contain 32 unique codes.'
-    Assert-Equal ([regex]::Matches($canonical, '(?m)^const string DIAG_[A-Z0-9_]+ = "[A-Z0-9_]+"$').Count) 32 'The Pine catalog must define exactly 32 stable diagnostic codes.'
+    Assert-Equal ($diagnosticCodes | Sort-Object -Unique).Count 34 'The approved catalog must contain 34 unique codes.'
+    Assert-Equal ([regex]::Matches($canonical, '(?m)^const string DIAG_[A-Z0-9_]+ = "[A-Z0-9_]+"$').Count) 34 'The Pine catalog must define exactly 34 stable diagnostic codes.'
     foreach ($code in $diagnosticCodes) {
         $definition = '^const string DIAG_' + $code + ' = "' + $code + '"$'
         Assert-Matches $canonical $definition "Diagnostic '$code' is missing or renamed."
@@ -1894,7 +1901,7 @@ Invoke-ContractTest 'Standard dashboard is exact, bounded, and keeps paired rows
     Assert-Equal (($plan | Where-Object Kind -eq 'SECTION' | ForEach-Object Field) -join '|') 'SESSION & CONTRACT|IV & EXPECTED MOVE|SIGMA LEVELS|REFERENCE LEVELS|COMPARISON' 'Standard section order or eligibility changed.'
     Assert-Equal (($plan | Where-Object Kind -eq 'SIGMA' | ForEach-Object Field) -join '|') '1.00σ|2.00σ|3.00σ' 'Standard must show only selected major 1σ, 2σ, and 3σ rows.'
     Assert-True (@($plan | Where-Object Field -in @('SOURCES', 'DIAGNOSTICS', 'Alerts')).Count -eq 0) 'Standard must omit Advanced source, diagnostic-inventory, alert, and version content.'
-    Assert-True (@($plan | Where-Object Context -match 'v2\.0\.0-rc\.1').Count -eq 0) 'Standard must omit the release version.'
+    Assert-True (@($plan | Where-Object Context -match 'v2\.0\.0-rc\.\d+').Count -eq 0) 'Standard must omit the release version.'
 
     $asymmetric = New-ExpandedDashboardFacts
     $asymmetric.Mode = 'Standard'
@@ -1933,7 +1940,7 @@ Invoke-ContractTest 'Advanced dashboard exposes selected audit bundles within si
     Assert-Equal (($plan | Where-Object Kind -eq 'SECTION' | ForEach-Object Field) -join '|') 'SESSION & CONTRACT|IV & EXPECTED MOVE|SIGMA LEVELS|REFERENCE LEVELS|COMPARISON|SOURCES|DIAGNOSTICS' 'Advanced canonical section order changed.'
     Assert-Equal (($plan | Where-Object Kind -eq 'SIGMA' | ForEach-Object Field) -join '|') '0.25σ|0.50σ|0.75σ|1.00σ|1.25σ|1.50σ|1.75σ|2.00σ|2.50σ|3.00σ' 'Advanced must show every base-selected magnitude in ascending order.'
     Assert-Equal (($plan | Where-Object Kind -eq 'SIGMA' | Select-Object -First 1).Alignment) 'Left|Right|Right' 'Sigma Lower and Upper cells must both be right-aligned.'
-    Assert-Equal (($plan | Where-Object Field -eq 'SOURCES').Context) 'v2.0.0-rc.1' 'Advanced must place the release version in the Sources section band.'
+    Assert-Equal (($plan | Where-Object Field -eq 'SOURCES').Context) 'v2.0.0-rc.5' 'Advanced must place the release version in the Sources section band.'
     $captureDiagnosticCount = @($plan | Where-Object Field -eq '! CAPTURE_TIME_STALE').Count
     Assert-Equal $captureDiagnosticCount 1 'Residual diagnostics must be de-duplicated by stable code.'
     Assert-True (@($plan | Where-Object Field -eq '! PRIMARY DUPLICATE').Count -eq 0) 'The primary diagnostic must not repeat in the residual inventory.'
@@ -2269,6 +2276,98 @@ Invoke-ContractTest 'Daily-IV formulas preserve full precision' {
     Assert-Near $annualDailyAverage (16.0 / [Math]::Sqrt(252.0)) 0.0000001 'Annualized-to-daily conversion regression failed.'
 }
 
+Invoke-ContractTest 'Daily-IV formulas support ATM Straddle Mid BSM conversion and sanity ceiling' {
+    Assert-Matches $canonical '^const float STRADDLE_TO_ONE_SIGMA = 1\.2533141373155001$' 'Straddle-to-1-sigma constant must equal sqrt(pi / 2).'
+    Assert-Matches $canonical '^const string METHOD_STRADDLE = "ATM Straddle Mid \(pts\)"$' 'Straddle input method label changed.'
+    Assert-Matches $canonical 'float straddleDailyIvPct = \(atmStraddleMidPts \* STRADDLE_TO_ONE_SIGMA / resolvedAnchor\) \* 100\.0' 'Straddle daily IV derivation formula changed.'
+    Assert-Matches $canonical 'bool straddleWaitingAnchor = usingStraddleMethod and atmStraddleMidPts > 0\.0 and not anchorValid' 'Straddle must wait cleanly for a pending anchor without raising ATM_IV_INVALID.'
+
+    $straddleFactor = [Math]::Sqrt([Math]::PI / 2.0)
+    Assert-Near $straddleFactor 1.2533141373155001 1e-12 'Straddle conversion factor drifted from sqrt(pi / 2).'
+    $oneSigma = 36.0 * $straddleFactor
+    $derivedDailyIvPct = ($oneSigma / 5800.0) * 100.0
+    Assert-Near $oneSigma 45.11930894 0.0001 'Straddle 1-sigma conversion regression failed.'
+    Assert-Near $derivedDailyIvPct 0.77791912 0.0000001 'Straddle daily IV percent regression failed.'
+    $typoDailyIvPct = (5800.0 * $straddleFactor / 5800.0) * 100.0
+    Assert-True ($typoDailyIvPct -gt 10.0) 'Entering index price instead of straddle premium must exceed the 10% sanity ceiling.'
+}
+
+Invoke-ContractTest 'Expiration presets resolve 0DTE and 1DTE weekdays across weekends and DST safely' {
+    Assert-Matches $canonical '^const string EXPIRATION_MODE_CUSTOM = "Custom \(YYYY-MM-DD\)"$' 'Custom expiration preset copy changed.'
+    Assert-Matches $canonical '^const string EXPIRATION_MODE_0DTE = "0DTE \(Session Date\)"$' '0DTE expiration preset copy changed.'
+    Assert-Matches $canonical '^const string EXPIRATION_MODE_1DTE = "1DTE \(Next Weekday\)"$' '1DTE expiration preset copy changed.'
+    Assert-Matches $canonical '^f_next_weekday_date_key\(' 'Next-weekday helper is missing.'
+    Assert-Matches $canonical '^f_format_date_key\(' 'Date-key formatter helper is missing.'
+
+    function Get-NextWeekdayDate([datetime]$BaseDate) {
+        $addDays = if ($BaseDate.DayOfWeek -eq [DayOfWeek]::Friday) { 3 } elseif ($BaseDate.DayOfWeek -eq [DayOfWeek]::Saturday) { 2 } else { 1 }
+        return $BaseDate.Date.AddDays($addDays)
+    }
+    Assert-Equal (Get-NextWeekdayDate ([datetime]'2026-12-28')).ToString('yyyy-MM-dd') '2026-12-29' 'Monday 1DTE must advance to Tuesday.'
+    Assert-Equal (Get-NextWeekdayDate ([datetime]'2026-12-25')).ToString('yyyy-MM-dd') '2026-12-28' 'Friday 1DTE must advance to Monday.'
+    Assert-Equal (Get-NextWeekdayDate ([datetime]'2026-12-26')).ToString('yyyy-MM-dd') '2026-12-28' 'Saturday must advance to Monday.'
+    Assert-Equal (Get-NextWeekdayDate ([datetime]'2026-12-27')).ToString('yyyy-MM-dd') '2026-12-28' 'Sunday must advance to Monday.'
+    Assert-Equal (Get-NextWeekdayDate ([datetime]'2026-03-06')).ToString('yyyy-MM-dd') '2026-03-09' 'Friday before spring DST must advance cleanly to Monday.'
+    Assert-Equal (Get-NextWeekdayDate ([datetime]'2026-10-30')).ToString('yyyy-MM-dd') '2026-11-02' 'Friday before autumn DST must advance cleanly to Monday.'
+    Assert-Equal (Get-NextWeekdayDate (Get-NextWeekdayDate ([datetime]'2026-12-24'))).ToString('yyyy-MM-dd') '2026-12-28' 'Next Session 1DTE from Thursday must advance two weekdays to Monday.'
+}
+
+Invoke-ContractTest 'Daily-IV formulas support Linear and Log-Normal sigma projections under CC-A05' {
+    Assert-Matches $canonical '^const string PROJECTION_LINEAR = "Linear"$' 'Linear projection label changed.'
+    Assert-Matches $canonical '^const string PROJECTION_LOGNORMAL = "Log-Normal \(exp\)"$' 'Log-Normal projection label changed.'
+    Assert-Matches $canonical '^f_sigma_level_price\(' 'Central sigma projection helper is missing.'
+    Assert-Matches $canonical 'anchorValue \* math\.exp\(sigmaDecimal \* multiplier\)' 'Upper log-normal projection formula changed.'
+    Assert-Matches $canonical 'anchorValue \* math\.exp\(-sigmaDecimal \* multiplier\)' 'Lower log-normal projection formula changed.'
+    Assert-Matches $canonical 'math\.log\(close / resolvedAnchor\) / \(consumptionSigmaPoints / resolvedAnchor\)' 'Log-normal movement position inverse formula changed.'
+
+    $anchor = 6000.0
+    $sigmaDec = 0.01
+    $oneSigmaPts = $anchor * $sigmaDec
+    $linUp1 = $anchor + $oneSigmaPts * 1.0
+    $linDn1 = $anchor - $oneSigmaPts * 1.0
+    $logUp1 = $anchor * [Math]::Exp($sigmaDec * 1.0)
+    $logDn1 = $anchor * [Math]::Exp(-$sigmaDec * 1.0)
+    $logUp3 = $anchor * [Math]::Exp($sigmaDec * 3.0)
+    $logDn3 = $anchor * [Math]::Exp(-$sigmaDec * 3.0)
+    Assert-Near $linUp1 6060.0 0.0000001 'Linear +1 sigma mismatch.'
+    Assert-Near $linDn1 5940.0 0.0000001 'Linear -1 sigma mismatch.'
+    Assert-Near $logUp1 6060.3010025 0.0001 'Log-Normal +1 sigma mismatch.'
+    Assert-Near $logDn1 5940.2990025 0.0001 'Log-Normal -1 sigma mismatch.'
+    Assert-Near ($logUp1 * $logDn1) ($anchor * $anchor) 0.0001 'Log-Normal bands must satisfy geometric symmetry upper * lower = Anchor^2.'
+    Assert-Near ([Math]::Log($logUp1 / $anchor) / $sigmaDec) 1.0 0.0000001 'Log-Normal currentSigmaPosition at +1 sigma must equal +1.00.'
+    Assert-Near ([Math]::Log($logDn1 / $anchor) / $sigmaDec) -1.0 0.0000001 'Log-Normal currentSigmaPosition at -1 sigma must equal -1.00.'
+    Assert-True ($logUp3 -gt ($anchor + $oneSigmaPts * 3.0)) 'Log-Normal +3 sigma must exceed Linear +3 sigma.'
+    Assert-True ($logDn3 -gt ($anchor - $oneSigmaPts * 3.0)) 'Log-Normal -3 sigma must stay above Linear -3 sigma.'
+    Assert-True (($anchor * [Math]::Exp(-0.40 * 3.0)) -gt 0.0) 'Log-Normal lower tail must remain strictly positive even under extreme volatility.'
+}
+
+Invoke-ContractTest 'Manual IV Anchor/Capture drift and 0DTE intraday RTH alignment diagnostics remain non-blocking under CC-A05' {
+    Assert-Matches $canonical '^const string DIAG_ANCHOR_CAPTURE_DRIFT = "ANCHOR_CAPTURE_DRIFT"$' 'Missing ANCHOR_CAPTURE_DRIFT constant.'
+    Assert-Matches $canonical '^const string DIAG_INTRADAY_RTH_ALIGNMENT = "INTRADAY_RTH_ALIGNMENT"$' 'Missing INTRADAY_RTH_ALIGNMENT constant.'
+    Assert-Matches $canonical '^f_rth_session_duration_ms\(' 'Missing RTH session duration helper.'
+    Assert-Matches $canonical 'anchorCaptureDriftPct := math\.abs\(resolvedAnchor - ivSnapshotUnderlyingPrice\) / resolvedAnchor \* 100\.0' 'Anchor/Capture drift formula changed.'
+    Assert-Matches $canonical '^bool anchorCaptureDriftHigh = .*anchorCaptureDriftPct > anchorCaptureDriftLimitPct$' 'Anchor/Capture drift must use a strict greater-than boundary.'
+    Assert-Matches $canonical 'intradayRthSqrtScale := math\.sqrt\(remainingRthMs / rthSessionDurationMs\)' '0DTE RTH remaining sqrt(t/T) formula changed.'
+    Assert-True ($canonical.Contains('DRIFT · IV capture underlying differs from Anchor by ')) 'ANCHOR_CAPTURE_DRIFT message copy drifted.'
+    Assert-True ($canonical.Contains('min to RTH close (√t/T ')) 'INTRADAY_RTH_ALIGNMENT message copy drifted.'
+
+    $driftAtLimit = [Math]::Abs(6000.0 - 6045.0) / 6000.0 * 100.0
+    Assert-Near $driftAtLimit 0.75 0.0000001 'Exact 0.75% drift calculation failed.'
+    Assert-True (-not ($driftAtLimit -gt 0.75)) 'Drift equal to limit must not warn.'
+    $driftAbove = [Math]::Abs(6000.0 - 6045.5) / 6000.0 * 100.0
+    Assert-True ($driftAbove -gt 0.75) 'Drift above limit must trigger ANCHOR_CAPTURE_DRIFT.'
+
+    $rthMinutes = (16 * 60 + 0) - (9 * 60 + 30)
+    Assert-Equal $rthMinutes 390 'Standard 0930-1600 RTH session must be 390 minutes.'
+    Assert-Near ([Math]::Sqrt(195.0 / 390.0)) 0.7071068 0.000001 'Half-session remaining sqrt(t/T) must equal sqrt(0.5).'
+
+    foreach ($frozenAssignment in @('anchorValid', 'ivInputsValid', 'atmMapValid', 'comparisonAcceptable', 'mapIsValid', 'alertEventAllowed')) {
+        $assignment = [regex]::Match($canonical, "(?m)^bool $frozenAssignment = (?<expression>[^\r\n]+)$")
+        Assert-True $assignment.Success "Frozen assignment '$frozenAssignment' is not directly auditable."
+        Assert-NotMatches $assignment.Groups['expression'].Value '(?i)drift|intradayRth|rthRemaining|rthSqrt' "CC-A05 diagnostics leaked into frozen assignment '$frozenAssignment'."
+    }
+}
+
 Invoke-ContractTest 'VIX maps use source-specific annualization bases' {
     Assert-Matches $canonical '^const float VIX1D_BUSINESS_DAYS = 252\.0$' 'VIX1D must retain the Cboe business-year basis.'
     Assert-Matches $canonical '^const float VIX_CALENDAR_DAYS = 365\.0$' 'VIX must expose the Cboe calendar-year basis.'
@@ -2283,6 +2382,23 @@ Invoke-ContractTest 'VIX maps use source-specific annualization bases' {
     Assert-True ($vixCalendarDailyDecimal -lt $vix1dDailyDecimal) 'Calendar-day VIX conversion should be narrower than the 252-session conversion.'
 }
 
+Invoke-ContractTest 'VIX maps preserve calendar-day geometry while cross-horizon ratios use homogeneous business-day basis' {
+    Assert-Matches $canonical 'vixSigmaPoints := resolvedAnchor \* vixDailyVolDecimal' 'VIX map geometry must retain the calendar-day daily decimal.'
+    Assert-Matches $canonical 'vixComparisonDailyVolDecimal := \(vixValue / 100\.0\) / math\.sqrt\(VIX1D_BUSINESS_DAYS\)' 'Cross-horizon VIX comparisons must normalize onto the 252-business-day basis.'
+    Assert-Matches $canonical 'atmVixRatio := finalDailyAtmIvDecimal / vixComparisonDailyVolDecimal' 'ATM/VIX ratio must use the homogeneous business-day VIX basis.'
+    Assert-Matches $canonical 'atmVixSpreadPct := finalDailyAtmIvPct - vixComparisonDailyEquivalentPct' 'ATM/VIX spread must use the homogeneous business-day VIX percentage.'
+    Assert-Matches $canonical 'vix1dVixRatio := vix1dDailyVolDecimal / vixComparisonDailyVolDecimal' 'VIX1D/VIX ratio must use the homogeneous business-day VIX basis.'
+
+    $flatAtmDailyDecimal = (15.0 / 100.0) / [Math]::Sqrt(252.0)
+    $flatVix1dDailyDecimal = (15.0 / 100.0) / [Math]::Sqrt(252.0)
+    $flatVixComparisonDecimal = (15.0 / 100.0) / [Math]::Sqrt(252.0)
+    $biasedCalendarVixDecimal = (15.0 / 100.0) / [Math]::Sqrt(365.0)
+    Assert-Near ($flatAtmDailyDecimal / $flatVixComparisonDecimal) 1.0 0.0000001 'Flat 15% annualized ATM vs 15.0 VIX must produce a 1.00x ratio.'
+    Assert-Near ($flatVix1dDailyDecimal / $flatVixComparisonDecimal) 1.0 0.0000001 'Flat 15.0 VIX1D vs 15.0 VIX must produce a 1.00x term-structure ratio.'
+    Assert-Near (($flatAtmDailyDecimal - $flatVixComparisonDecimal) * 100.0) 0.0 0.0000001 'Flat 15% annualized ATM vs 15.0 VIX must produce a 0.0000% spread.'
+    Assert-True (($flatVix1dDailyDecimal / $biasedCalendarVixDecimal) -gt 1.20) 'Mixing 252-day and 365-day daily decimals falsely trips the 1.20 premium threshold on a flat 15 vs 15 term structure.'
+}
+
 Invoke-ContractTest 'Request and alert topology remains bounded' {
     $executable = Get-ExecutablePine $canonical
     Assert-Equal ([regex]::Matches($executable, 'request\.security\(').Count) 2 'The indicator must retain exactly two CBOE requests.'
@@ -2291,6 +2407,21 @@ Invoke-ContractTest 'Request and alert topology remains bounded' {
     Assert-Equal ([regex]::Matches($executable, '(?m)^alertcondition\(').Count) 10 'The public alert contract changed unexpectedly.'
     Assert-Equal ([regex]::Matches($executable, 'table\.new\(').Count) 1 'The dashboard must remain a single persistent table.'
     Assert-NotMatches $executable 'extend\.right' 'Persistent drawings must remain bounded.'
+}
+
+Invoke-ContractTest 'Request and alert topology gates conditional CBOE requests and daily caches under CC-A04' {
+    Assert-True ($canonical.Contains('var bool needVixRequest = showVixMap or consumptionReference == CONSUMPTION_VIX')) 'VIX request gating condition missing or drifted.'
+    Assert-True ($canonical.Contains('var bool needVix1dRequest = showVix1dMap or consumptionReference == CONSUMPTION_VIX1D')) 'VIX1D request gating condition missing or drifted.'
+    Assert-Matches $canonical '(?ms)^if needVixRequest\r?\n    \[reqLiveVixValue,[^\r\n]+request\.security\(vixSymbol, cboeSourceTimeframe, f_cboe_source_payload\(' 'VIX request.security must be gated inside if needVixRequest.'
+    Assert-Matches $canonical '(?ms)^if needVix1dRequest\r?\n    \[reqLiveVix1dValue,[^\r\n]+request\.security\(vix1dSymbol, cboeSourceTimeframe, f_cboe_source_payload\(' 'VIX1D request.security must be gated inside if needVix1dRequest.'
+    Assert-True ($canonical.Contains('var int cachedDay = na')) 'f_cboe_source_payload must cache day key once per session.'
+    Assert-True ($canonical.Contains('var int cachedBarTime = na')) 'f_cboe_source_payload must guard month-to-month dayofmonth collisions.'
+    Assert-True ($canonical.Contains('var int cachedRthDateKey = na')) 'automaticRthEndTimestamp must cache per automaticSessionDateKey.'
+    Assert-True ($canonical.Contains('var int parsedCustomExpirationDateKey = f_parse_expiration_date_key(expirationLabel, automaticRthTimezone)')) 'Custom expiration parse must execute once via var.'
+    Assert-True ($canonical.Contains('var int automaticRthEndHour =')) 'automaticRthEndHour must parse once via var.'
+    Assert-True ($canonical.Contains('var int cboeFinalEndHour =')) 'cboeFinalEndHour must parse once via var.'
+    Assert-True ($canonical.Contains('var float cboeSourceTimeframeSeconds =')) 'cboeSourceTimeframeSeconds must initialize once via var.'
+    Assert-True ($canonical.Contains('var string chartTickerUpper = str.upper(syminfo.ticker)')) 'chartTickerUpper must initialize once via var.'
 }
 
 Invoke-ContractTest 'Persistent object budgets remain below declared limits' {
@@ -2316,7 +2447,7 @@ Invoke-ContractTest 'Pine delimiters and typed-na declarations are safe' {
 }
 
 Invoke-ContractTest 'Dead metadata and unused calculation aliases are removed' {
-    Assert-Matches $canonical '^const string INDICATOR_VERSION = "2\.0\.0-rc\.1"$' 'The retained RC version constant changed unexpectedly.'
+    Assert-Matches $canonical '^const string INDICATOR_VERSION = "2\.0\.0-rc\.5"$' 'The retained RC version constant changed unexpectedly.'
     $compactPlanner = [regex]::Match($canonical, '(?ms)^f_resolve_compact_dashboard\(.*?^f_resolve_expanded_dashboard\(').Value
     Assert-NotMatches $compactPlanner 'INDICATOR_VERSION' 'Compact must omit the release version under the approved dashboard specification.'
     Assert-NotMatches $canonical 'INDICATOR_NAME|INDICATOR_AUTHOR|INDICATOR_LICENSE|INDICATOR_MODIFIED|averageSourceIvPct|atmInputsValid|bool vixFresh =|bool vix1dFresh =|automaticRthStartHour|automaticRthStartMinute|automaticRthStartTimestamp|atmSigmaPoints' 'Known dead declarations remain in the canonical source.'

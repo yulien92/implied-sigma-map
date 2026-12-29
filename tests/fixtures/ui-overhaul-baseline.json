@@ -34,7 +34,7 @@
       "id": "successor-2.0.0",
       "versionPattern": "^2\\.0\\.0(?:-rc\\.\\d+)?$",
       "inputCallsRule": "maximum",
-      "inputCalls": 106,
+      "inputCalls": 110,
       "requestSecurityCalls": 2,
       "lookaheadOffUses": 2,
       "lookaheadOnUses": 0,

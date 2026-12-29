@@ -4,7 +4,7 @@ SPX Implied Sigma Map is a Pine Script v6 overlay that converts manually supplie
 
 The indicator is an analytical visualization, not a directional signal or a guarantee of probability, price, or market behavior.
 
-**Working source: 2.0.0-rc.1 — unpublished, not yet accepted in TradingView.**
+**Working source: 2.0.0-rc.5 — unpublished, not yet accepted in TradingView.**
 The local overhaul is under validation. Do not replace a working 1.5.4 instance
 or its alerts based only on a successful local test run.
 Use the [manual migration guide](docs/MIGRATION-1.5.4-TO-2.0.0.md) and the
@@ -116,10 +116,35 @@ Daily ATM IV % = (Call Daily IV % + Put Daily IV %) / 2
 
 The default is 252 trading days. Direct Daily ATM IV ignores this conversion input.
 
+### ATM Straddle Mid (pts)
+
+Use this mode for fast 0DTE/1DTE workflows when entering the combined ATM Call + Put mid price directly in index points without broker day-count conversion:
+
+```text
+1 sigma points = ATM Straddle Mid (pts) x sqrt(pi / 2)
+Daily ATM IV % = (1 sigma points / Anchor) x 100
+```
+
+This mode is symmetric by definition, disables Call/Put divergence warnings, and validates the derived daily IV percentage against `Maximum Daily ATM IV (%)` once a valid Anchor is available.
+
+### Quick expiration presets
+
+`Expiration Preset` defaults to **Custom (YYYY-MM-DD)** and also offers **0DTE (Session Date)** and **1DTE (Next Weekday)** inline beside the manual date input. Weekday presets automatically skip Saturday and Sunday (and advance one extra weekday in **Next Session** mode); switch to **Custom (YYYY-MM-DD)** on exchange holidays because Pine cannot query exchange holiday schedules.
+
 ### Symmetric and asymmetric ATM maps
 
 - **Symmetric** uses the Call/Put daily-IV average above and below the anchor.
 - **Asymmetric** uses Call Daily IV above the anchor and Put Daily IV below it. This is a descriptive distance model, not an exact probability distribution.
+
+### Sigma projection model (`CC-A05`)
+
+- **Linear** (default) projects `Anchor ± (1σ × m)` and matches `1.5.4` bit-for-bit.
+- **Log-Normal (exp)** projects `Anchor × exp(+σ × m)` above and `Anchor × exp(-σ × m)` below across ATM, VIX1D, and VIX maps, preserving strictly positive lower tails and geometric symmetry (`upper × lower = Anchor²`) under elevated volatility, and evaluates `currentSigmaPosition` via `ln(close / Anchor) / σ`.
+
+### Non-blocking capture-drift and 0DTE intraday RTH diagnostics (`CC-A05`)
+
+- `ANCHOR_CAPTURE_DRIFT` (warning-only) fires when **Underlying at IV Capture** diverges from the active Anchor by more than **Anchor/Capture Drift Limit (%)** (default `0.75%`), helping catch overnight gaps or midday spot shifts without altering map geometry or alerts.
+- `INTRADAY_RTH_ALIGNMENT` (informational disclosure) surfaces remaining minutes to the configured RTH close (default `16:00 ET`) and the remaining-time factor `√(t/T)` during `0DTE` Current Session RTH bars without altering `READY` status or validity gates.
 
 ### VIX1D and VIX references
 
@@ -131,7 +156,7 @@ VIX calendar-day decimal   = (VIX value / 100) / sqrt(365)
 1 sigma points = Anchor x Daily volatility decimal
 ```
 
-The VIX1D basis follows Cboe's business-year/business-minute methodology. The VIX basis follows Cboe's calendar-year/calendar-minute methodology and is displayed as **VIX Calendar-Day Equivalent**. VIX1D and VIX are market-wide SPX volatility references; for unrelated instruments they are context proxies, not the instrument's own implied volatility.
+The VIX1D basis follows Cboe's business-year/business-minute methodology. The VIX basis follows Cboe's calendar-year/calendar-minute methodology and is displayed as **VIX Calendar-Day Equivalent** for VIX price levels and the VIX movement-metric denominator. For cross-horizon relative-volatility comparisons (`ATM / VIX` ratio and spread, and `VIX1D / VIX` ratio), VIX is normalized onto the same 252-business-day basis (`(VIX value / 100) / sqrt(252)`) so a flat annualized volatility structure resolves to `1.00x` and `0.0000%` spread without a business-vs-calendar time-unit bias. VIX1D and VIX are market-wide SPX volatility references; for unrelated instruments they are context proxies, not the instrument's own implied volatility.
 
 ## Sessions and map modes
 
@@ -143,7 +168,7 @@ The VIX1D basis follows Cboe's business-year/business-minute methodology. The VI
 
 ## CBOE data and freshness
 
-The **CBOE Source Timeframe** can be 1, 3, or 5 minutes and must be less than or equal to the chart timeframe. Both VIX requests use `lookahead_off`.
+The **CBOE Source Timeframe** can be 1, 3, or 5 minutes and must be less than or equal to the chart timeframe. Both VIX requests use `lookahead_off` and are conditionally gated on active VIX or VIX1D consumers (`Show VIX/VIX1D Reference Map` or matching `Movement Metric Reference`) under Pine v6 dynamic requests (`CC-A04`) so unused CBOE series incur zero fetch overhead.
 
 For a Next Session VIX/VIX1D map, the configured CBOE final time must fall exactly on the selected source-timeframe grid. The default 16:15 New York final aligns with 1-, 3-, and 5-minute sources. A misaligned configuration reports `CBOE FINAL TIME MISALIGNED` instead of waiting indefinitely or using a neighboring value.
 
@@ -226,6 +251,28 @@ Historical 1.5.4 browser evidence is in [`docs/validation/tradingview-2026-08-23
 The [RC ledger](docs/validation/ui-overhaul-2.0.0.md) separately records preliminary
 earlier RC observations and the still-unverified current label/badge source.
 Neither historical result proves compilation or runtime acceptance of a new hash.
+
+## Documentation & AI Agent Handoff
+
+Any contributor or AI agent working in this repository should start from these files:
+
+| File | Purpose |
+|---|---|
+| [`AGENTS.md`](AGENTS.md) | Canonical repository workflow rules, source ownership, validation commands, and approval gates for all AI agents. |
+| [`CLAUDE.md`](CLAUDE.md) | Short entrypoint for Claude Code / compatible tools referencing `AGENTS.md` and `MEMORY.md`. |
+| [`MEMORY.md`](MEMORY.md) | Portable in-repo memory: current snapshot (`SRC-RC5-T14`), accepted decisions (`CU-A01`, `DP-A01`, `CC-A02`–`CC-A05`), engineering lessons, and open gates. |
+| [`UI_UX_OVERHAUL_CAPABILITY_MAP.md`](UI_UX_OVERHAUL_CAPABILITY_MAP.md) | Parent capability map linking the seven `SPEC-*.md` modules. |
+| [`SPEC-compatibility-contract.md`](SPEC-compatibility-contract.md) | Frozen mathematical, anchor, session, CBOE, alert, and resource invariants plus amendments. |
+| [`SPEC-input-experience.md`](SPEC-input-experience.md) | Ten-group Inputs architecture, inline rows, active dependencies, and tooltips. |
+| [`SPEC-validation-status.md`](SPEC-validation-status.md) | 34-code diagnostic catalog, aggregate states, and warning-only rules. |
+| [`SPEC-display-presets.md`](SPEC-display-presets.md) | Dashboard detail modes, magnitude presets, zone modes, and theme palettes. |
+| [`SPEC-dashboard-ui.md`](SPEC-dashboard-ui.md) | Bounded 3 × 60 table structure, row grammar, and semantic palettes. |
+| [`SPEC-chart-ui.md`](SPEC-chart-ui.md) | Line/zone/label plans, 8-lane layout, Nearest Only, and adaptive status badge. |
+| [`SPEC-verification-migration.md`](SPEC-verification-migration.md) | Gate definitions (`G0`–`G11`), runtime procedures, and release checklist. |
+| [`CHANGELOG.md`](CHANGELOG.md) | Human-readable summary of changes from `1.3.0` through `2.0.0-rc.5`. |
+| [`docs/MIGRATION-1.5.4-TO-2.0.0.md`](docs/MIGRATION-1.5.4-TO-2.0.0.md) | Manual migration guide, semantic identifier mapping, and eight migration personas. |
+| [`docs/validation/ui-overhaul-2.0.0.md`](docs/validation/ui-overhaul-2.0.0.md) | Exact-source evidence ledger (`G0`–`G11` and append-only observation log). |
+| [`docs/validation/ui-overhaul-2.0.0-traceability.md`](docs/validation/ui-overhaul-2.0.0-traceability.md) | Criterion-level coverage map connecting all 137 criteria to tests or runtime scenarios. |
 
 ## License and risk notice
 

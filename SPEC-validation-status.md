@@ -9,6 +9,8 @@
 
 **Approval record:** The user approved this specification on 4 Sep 2026. Its status vocabulary, aggregate resolver, component boundaries, diagnostic catalog, warning formulas, suppression rules, and visibility effects now govern downstream UI/UX specifications unless an explicit amendment is separately approved.
 
+**Amendment record:** `CC-A05` was approved on 29 Dec 2026 for `2.0.0-rc.5`: expands the diagnostic catalog from 32 to 34 stable codes by adding warning-only `ANCHOR_CAPTURE_DRIFT` (`SCOPE_ATM`, `SEVERITY_WARNING`, `ACTION_VERIFY`) and informational `INTRADAY_RTH_ALIGNMENT` (`SCOPE_ATM`, `SEVERITY_INFO`, `ACTION_INFO`, folded into the consolidated `i Info` disclosure row). Neither code alters map validity, geometry, comparison acceptability, or alert eligibility.
+
 ## 1. Objective
 
 Replace the current single-message priority chain with an operational status system that tells the trader, in this order:

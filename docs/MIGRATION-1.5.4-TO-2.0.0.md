@@ -1,6 +1,6 @@
 # Migrating 1.5.4 to 2.0.0
 
-**Target source:** `2.0.0-rc.1` (unpublished release candidate).
+**Target source:** `2.0.0-rc.5` (unpublished release candidate).
 **Status:** Procedure prepared; TradingView migration execution is not verified.
 Read the [evidence ledger](validation/ui-overhaul-2.0.0.md) before using the candidate.
 An exact semantic mapping means manually entering the same value with the same units,
@@ -32,14 +32,14 @@ Percent fields take percent values, not decimals; prices remain instrument point
 | `automaticRthTimezone` | Automatic RTH Timezone | Same IANA timezone |
 | `premarketSession` | Premarket Session | Same window, including rollover semantics |
 | `premarketTimezone` | Premarket Timezone | Same IANA timezone |
-| `ivCalculationMethod` | IV Calculation Method | ATM IV Input Method; keep daily vs annualized |
+| `ivCalculationMethod` | IV Calculation Method | ATM IV Input Method; keeps Direct/Annualized and adds symmetric `ATM Straddle Mid (pts)` (`CC-A03`) |
 | `callDailyIvPct` | ATM Call Daily IV % | Call Daily IV (%) |
 | `putDailyIvPct` | ATM Put Daily IV % | Put Daily IV (%) |
 | `callAnnualIvPct` | ATM Call Annualized IV % | Call Annualized IV (%) |
 | `putAnnualIvPct` | ATM Put Annualized IV % | Put Annualized IV (%) |
 | `tradingDaysPerYear` | Trading Days Per Year | Annualization Basis (trading days); applies to annualized ATM only |
 | `atmMapShape` | ATM Map Shape | Sigma Symmetry; symmetric/asymmetric unchanged |
-| `expirationLabel` | Expiration Date | Option Expiration (YYYY-MM-DD) |
+| `expirationLabel` | Expiration Date | Option Expiration (YYYY-MM-DD), paired inline with `Expiration Preset` (`Custom` / `0DTE` / `1DTE` under `CC-A03`) |
 | `atmStrike` | ATM Strike | Same optional strike; zero means not supplied |
 | `ivSnapshotReferenceMode` | IV Snapshot Reference | Strike Validation Reference; explicit reference choice |
 | `ivSnapshotUnderlyingPrice` | Underlying Price at IV Snapshot | Underlying at IV Capture; validation reference, not the Anchor |
@@ -71,14 +71,14 @@ Percent fields take percent values, not decimals; prices remain instrument point
 | `enableCrossAbove200`, `enableCrossBelow200` | Above/below 2.00σ selectors | Cross Above +2.00σ / Cross Below -2.00σ |
 | `enableReentryBelow100`, `enableReentryAbove100` | Re-entry selectors | Re-entry Below +1.00σ / Re-entry Above -1.00σ |
 
-VIX1D retains sqrt(252); VIX retains sqrt(365). The ATM annualization input
+VIX1D retains sqrt(252); VIX price levels and VIX Calendar-Day Equivalent movement context retain sqrt(365), while cross-horizon `ATM / VIX` and `VIX1D / VIX` ratios and spread normalize VIX onto sqrt(252) (`CC-A02`) so flat annualized volatility equals `1.00×`. The ATM annualization input
 does not change either CBOE basis. No new custom-source attestation checkbox
 exists: the custom-source unit warning is a disclosure, not verification.
 
 ## New warning-only inputs
 
 `ivCaptureTime` (IV Capture Time) is new and starts unset. Enter the actual broker capture time.
-`ivCaptureMaxAgeMinutes` defaults to 15 and `callPutIvDivergenceLimitPct` to 25%.
+`ivCaptureMaxAgeMinutes` defaults to 15, `callPutIvDivergenceLimitPct` to 25%, and `anchorCaptureDriftLimitPct` (`CC-A05`) to 0.75%. `INTRADAY_RTH_ALIGNMENT` adds an informational `0DTE` remaining-RTH `√(t/T)` disclosure in Advanced/Custom dashboards without altering `READY` status. `sigmaProjectionModel` (`CC-A05`) defaults to `Linear` (bit-for-bit 1.5.4 pricing) with an opt-in `Log-Normal (exp)` projection mode.
 These warnings do not change map validity, price geometry, comparisons or alert conditions.
 Call and Put must belong to the same strike, expiry and capture. The two existing
 checkboxes attest expiry and current capture; there is no additional “Same ATM Snapshot” checkbox.

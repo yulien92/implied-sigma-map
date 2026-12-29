@@ -28,23 +28,28 @@ does not need to be requested again.
 
 ## Persistent Project Memory
 
-Persistent historical project knowledge is maintained in the Obsidian Codex Memory system under:
+A portable, repository-local memory summary is maintained in [`MEMORY.md`](MEMORY.md)
+so any AI agent (with or without external memory tools) can read the current
+snapshot identity, accepted amendments, engineering lessons, and open gates.
+
+In environments with Obsidian Codex Memory MCP, historical project knowledge is
+also maintained under:
 
 `Projects/SPX Implied Sigma Map/`
 
 Before substantial work involving existing architecture, previously solved problems, important implementation constraints, or major design changes:
 
-1. Search `obsidian_semantic` using hybrid retrieval.
-2. Retrieve only the most relevant project results first.
-3. Read `CURRENT_STATE.md` and accepted or superseded decisions when relevant.
+1. Read [`MEMORY.md`](MEMORY.md) first.
+2. If `obsidian_semantic` is available, search it using hybrid retrieval for additional historical rationale.
+3. Retrieve only the most relevant project results first.
 4. Treat historical notes as context, not as current implementation authority.
-5. If Obsidian conflicts with current code, tests, or repository documentation, follow the repository and flag the memory entry for reconciliation.
+5. If `MEMORY.md` or Obsidian conflicts with current code, tests, or specifications (`SPEC-*.md`), follow the repository source/specs and flag the memory entry for reconciliation.
 
 The application and its validation scripts must not depend on Obsidian, MCP, embeddings, or machine-specific vault paths.
 
-If Obsidian retrieval is unavailable, report the gap and use current repository
-evidence to continue authorized work. Ask only if missing historical context
-materially blocks the decision; do not invent an accepted decision.
+If Obsidian retrieval is unavailable, continue authorized work using [`MEMORY.md`](MEMORY.md)
+and current repository evidence. Ask only if missing historical context materially
+blocks the decision; do not invent an accepted decision.
 
 ## Persistent Memory Update Policy
 
