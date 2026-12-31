@@ -1546,8 +1546,8 @@ Invoke-ContractTest 'Diagnostic catalog and status pipeline are centralized and 
     Assert-Matches $canonical '^string aggregateState = f_aggregate_state\(enabledMapCount, validEnabledMapCount, everyEnabledMapWaiting, globalBlockingCondition, activeWarningDiagnostic, relevantComparisonUnacceptable\)$' 'Aggregate state does not follow the approved one-way resolver boundary.'
 
     Assert-Matches $canonical '^bool atmComponentWaiting = displayAtmMap and waitingForRthClose and ivInputsValid$' 'ATM WAITING must mean the Anchor wait is the sole blocking cause.'
-    Assert-Matches $canonical '^bool vix1dComponentWaiting = displayVix1dMap and \(\(waitingForRthClose and vix1dDataValid\) or waitingForVix1dFinal\)$' 'VIX1D WAITING must exclude independent data/configuration blockers.'
-    Assert-Matches $canonical '^bool vixComponentWaiting = displayVixMap and \(\(waitingForRthClose and vixDataValid\) or waitingForVixFinal\)$' 'VIX WAITING must exclude independent data/configuration blockers.'
+    Assert-Matches $canonical '^bool vix1dComponentWaiting = displayVix1dMap and \(\(waitingForRthClose and activeCboeConfigurationUsable and latestVix1dDataValid\) or waitingForVix1dFinal\)$' 'VIX1D Anchor wait must use available observations and retain configuration blockers.'
+    Assert-Matches $canonical '^bool vixComponentWaiting = displayVixMap and \(\(waitingForRthClose and activeCboeConfigurationUsable and latestVixDataValid\) or waitingForVixFinal\)$' 'VIX Anchor wait must use available observations and retain configuration blockers.'
     Assert-Matches $canonical '^bool diagnosticAtmIvInvalid = manualIvContextRelevant and not ivInputsValid$' 'ATM IV invalid must remain visible as a comparison-only blocker when only a CBOE map is enabled.'
     Assert-Matches $canonical '^bool diagnosticVix1dUnavailable = vix1dComponentAvailability == COMPONENT_BLOCKED$' 'VIX1D unavailable must exclude its expected temporal waits.'
     Assert-Matches $canonical '^bool diagnosticVixUnavailable = vixComponentAvailability == COMPONENT_BLOCKED$' 'VIX unavailable must exclude its expected temporal waits.'
@@ -1568,61 +1568,17 @@ Invoke-ContractTest 'Diagnostic catalog and status pipeline are centralized and 
     }
 }
 
-Invoke-ContractTest 'Dashboard field policies match the approved four-mode matrix' {
-    $policyCases = @(
-        @{ Field = 'STATUS_OVERALL'; Compact = 'FIELD_POLICY_ALWAYS'; Standard = 'FIELD_POLICY_ALWAYS'; Advanced = 'FIELD_POLICY_ALWAYS'; Custom = 'FIELD_POLICY_ALWAYS' },
-        @{ Field = 'STATUS_PRIMARY_ACTION'; Compact = 'FIELD_POLICY_ATTENTION'; Standard = 'FIELD_POLICY_ATTENTION'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'FIELD_POLICY_CUSTOM_PRIMARY' },
-        @{ Field = 'STATUS_COMPONENTS'; Compact = 'FIELD_POLICY_PARTIAL'; Standard = 'FIELD_POLICY_ATTENTION'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customValidation ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'SESSION_MAP'; Compact = 'FIELD_POLICY_ALWAYS'; Standard = 'FIELD_POLICY_ALWAYS'; Advanced = 'FIELD_POLICY_ALWAYS'; Custom = 'customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'SESSION_ENABLED_MAPS'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_ALWAYS'; Advanced = 'FIELD_POLICY_ALWAYS'; Custom = 'customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'ANCHOR_SUMMARY'; Compact = 'FIELD_POLICY_ALWAYS'; Standard = 'FIELD_POLICY_ALWAYS'; Advanced = 'FIELD_POLICY_ALWAYS'; Custom = 'customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'ANCHOR_DETAIL'; Compact = 'FIELD_POLICY_MANUAL_OR_ATTENTION'; Standard = 'FIELD_POLICY_ALWAYS'; Advanced = 'FIELD_POLICY_ALWAYS'; Custom = 'customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'CONTRACT_EXPIRATION_DTE'; Compact = 'FIELD_POLICY_RELEVANT'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'CONTRACT_STRIKE'; Compact = 'FIELD_POLICY_PRIMARY_ONLY'; Standard = 'FIELD_POLICY_SUPPLIED_OR_ATTENTION'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'CONTRACT_STRIKE_REFERENCE'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_SUPPLIED'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'IV_METHOD'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'IV_CAPTURE'; Compact = 'FIELD_POLICY_RELEVANT'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'IV_ATM_SUMMARY'; Compact = 'FIELD_POLICY_RELEVANT'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'IV_CALL_PUT_LEGS'; Compact = 'FIELD_POLICY_ENCODED_IN_SUMMARY'; Standard = 'FIELD_POLICY_ASYMMETRIC_OR_ATTENTION'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'IV_DIVERGENCE'; Compact = 'FIELD_POLICY_PRIMARY_ONLY'; Standard = 'FIELD_POLICY_ATTENTION'; Advanced = 'FIELD_POLICY_CALCULABLE'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'MOVE_ATM'; Compact = 'FIELD_POLICY_RELEVANT'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'RANGE_ATM_1SIGMA'; Compact = 'FIELD_POLICY_RELEVANT'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'CBOE_VIX1D_SUMMARY'; Compact = 'FIELD_POLICY_RELEVANT'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'CBOE_VIX_SUMMARY'; Compact = 'FIELD_POLICY_RELEVANT'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'LOCATION_SUMMARY'; Compact = 'FIELD_POLICY_RELEVANT'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'MOVEMENT_REFERENCE_DETAIL'; Compact = 'FIELD_POLICY_ENCODED_IN_SUMMARY'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'LOCATION_DISTANCE'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'LOCATION_CURRENT_PRICE'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_NO'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'SIGMA_MAJOR_PAIRS'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_SELECTED_MAJOR'; Advanced = 'FIELD_POLICY_SELECTED'; Custom = 'customSigma ? FIELD_POLICY_SELECTED : FIELD_POLICY_NO' },
-        @{ Field = 'SIGMA_INTERMEDIATE_PAIRS'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_NO'; Advanced = 'FIELD_POLICY_SELECTED'; Custom = 'customSigma ? FIELD_POLICY_SELECTED : FIELD_POLICY_NO' },
-        @{ Field = 'REFERENCES_ENABLED'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customReferences ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'COMPARISON_SUMMARY'; Compact = 'FIELD_POLICY_PRIMARY_ONLY'; Standard = 'FIELD_POLICY_RELEVANT'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customDiagnostics ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'COMPARISON_DETAILS'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_NO'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customDiagnostics ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'CBOE_CONFIGURATION'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_ATTENTION'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customDiagnostics ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'CBOE_VIX1D_DETAILS'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_ATTENTION'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customDiagnostics ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'CBOE_VIX_DETAILS'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_ATTENTION'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customDiagnostics ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'VALIDATION_COMPONENTS'; Compact = 'FIELD_POLICY_PARTIAL'; Standard = 'FIELD_POLICY_ATTENTION'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'customValidation ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO' },
-        @{ Field = 'DIAGNOSTICS_ACTIVE'; Compact = 'FIELD_POLICY_PRIMARY_ONLY'; Standard = 'FIELD_POLICY_ATTENTION'; Advanced = 'FIELD_POLICY_RELEVANT'; Custom = 'FIELD_POLICY_CUSTOM_DIAGNOSTICS' },
-        @{ Field = 'ALERTS_SUMMARY'; Compact = 'FIELD_POLICY_NO'; Standard = 'FIELD_POLICY_NO'; Advanced = 'FIELD_POLICY_ALERTS_ENABLED'; Custom = 'customDiagnostics ? FIELD_POLICY_ALERTS_ENABLED : FIELD_POLICY_NO' }
-    )
-
-    Assert-Equal $policyCases.Count 34 'The field-policy fixture must cover 32 bundles plus the two approved detail variants.'
-    Assert-Equal ([regex]::Matches($canonical, '(?m)^const string DASH_FIELD_[A-Z0-9_]+ = "[a-z0-9_.]+"$').Count) 34 'The Pine field registry must contain exactly 34 stable identifiers.'
-    $policyBlock = [regex]::Match($canonical, '(?ms)^f_dashboard_field_policy\(.*?^f_resolve_theme\(').Value
-    Assert-True ($policyBlock.Length -gt 0) 'The dashboard field-policy resolver is missing or not auditable.'
-
-    foreach ($case in $policyCases) {
-        $fieldConstant = 'DASH_FIELD_' + $case.Field
-        Assert-Matches $canonical ('^const string ' + $fieldConstant + ' = "') "Field constant '$fieldConstant' is missing."
-        $branchPattern = '(?ms)^\s*(?:if|else if) fieldId == ' + [regex]::Escape($fieldConstant) + '$\n(?<body>.*?)(?=^\s*else if fieldId == |^\s*string resolvedPolicy = )'
-        $branch = [regex]::Match($policyBlock, $branchPattern)
-        Assert-True $branch.Success "Field '$fieldConstant' has no explicit four-mode policy branch."
-        foreach ($mode in @('Compact', 'Standard', 'Advanced', 'Custom')) {
-            $variable = $mode.ToLowerInvariant() + 'Policy'
-            $expected = [string]$case[$mode]
-            Assert-Matches $branch.Groups['body'].Value ('^\s*' + $variable + ' := ' + [regex]::Escape($expected) + '$') "Field '$fieldConstant' has the wrong $mode policy."
-        }
+Invoke-ContractTest 'Dashboard rendered modes share the actual bounded row plan' {
+    $render = [regex]::Match($canonical, '(?ms)^if enableDashboard and not na\(dashboard\) and barstate.islast\n.*?(?=^//={8,})').Value
+    Assert-True ($render.Length -gt 0) 'The last-bar dashboard consumer is missing.'
+    $rows = 'dashboardRowKinds, dashboardRowFields, dashboardRowValues, dashboardRowContexts, dashboardRowRoles'
+    foreach ($resolver in @('f_resolve_compact_dashboard','f_resolve_expanded_dashboard')) {
+        Assert-Matches $render ($resolver+'\(\s*'+[regex]::Escape($rows)) 'Every mode must populate the same rendered row plan.'
     }
+    Assert-Matches $render ('f_dashboard_paint_plan\(\s*dashboard, '+[regex]::Escape($rows)) 'The painter must consume the selected mode output.'
+    Assert-Matches $render 'if dashboardDetail == DASHBOARD_COMPACT' 'Compact must have an actual rendering path.'
+    Assert-Matches $render 'customDashboardSession, customDashboardIv, customDashboardSigma, customDashboardReferences, customDashboardValidation, customDashboardDiagnostics\)' 'Expanded modes must receive all six live Custom controls.'
+    Assert-NotMatches $canonical '\bf_dashboard_field_policy\b|\bDASH_FIELD_\w+\b' 'A disconnected policy registry must not substitute for rendered-mode evidence.'
 }
 
 Invoke-ContractTest 'Magnitude ATM scope and zone resolvers match exact deterministic masks' {
@@ -1674,7 +1630,7 @@ Invoke-ContractTest 'Magnitude ATM scope and zone resolvers match exact determin
     )
     Assert-Equal (((Get-AtmScopeMask $thresholdCases 100.0 'Within Distance' 1.5) | ForEach-Object { [int]$_ }) -join '') '100' 'Within Distance must include equality, exclude just outside, and use side-aware 1 sigma points.'
 
-    foreach ($functionName in @('f_sigma_role', 'f_label_density_candidate', 'f_two_nearest_indices', 'f_atm_scope_visible', 'f_zone_role', 'f_zone_selected')) {
+    foreach ($functionName in @('f_label_density_candidate', 'f_two_nearest_indices', 'f_atm_scope_visible', 'f_zone_selected')) {
         Assert-Matches $canonical ("^$functionName\(") "Selection resolver '$functionName' is missing."
     }
     Assert-Matches $canonical 'candidateDistance < bestDistance or candidateDistance == bestDistance and \(candidateMagnitude < bestMagnitude or candidateMagnitude == bestMagnitude and \(candidatePrice < bestPrice or candidatePrice == bestPrice and candidateIndex < bestIndex\)\)' 'Nearest Pair tie-break must be distance, magnitude, lower price, then stable slot.'
@@ -2540,10 +2496,12 @@ Invoke-ContractTest 'Task 10 content and badge keep exact copy clearing and sema
     Assert-Matches $canonical 'str.startswith\(dashboardPositionInput, "Top"\) \? yloc.belowbar : yloc.abovebar' 'Badge must adapt to top dashboards.'
     Assert-Matches $canonical 'badgeVisible \? f_dashboard_status_background\(aggregateState, resolvedTheme\) : color.new\(color.black, 100\)' 'Hidden badge must clear its background.'
     Assert-Matches $canonical 'badgeVisible \? aggregateSymbol.*aggregateState.*badgeAction : ""' 'Badge must clear text and retain state/action.'
-    Assert-Matches $canonical 'badgeAction := badgeComponents.*primaryDiagnosticAction' 'PARTIAL must name component availability.'
+    $partialAction = 'badgeAction := badgeComponents + " ' + [char]0x00B7 + ' " + badgeAction'
+    Assert-Matches $canonical ([regex]::Escape($partialAction)) 'PARTIAL must name component availability and preserve the complete action.'
     Assert-Matches $canonical 'COMPONENT_VALID \? " valid" : availability == COMPONENT_WAITING \? " waiting" : " unavailable"' 'PARTIAL must state availability in words.'
 }
 . (Join-Path $PSScriptRoot 'Test-ChartLabels.ps1')
+. (Join-Path $PSScriptRoot 'Test-ReviewRegressions.ps1')
 . (Join-Path $PSScriptRoot 'Test-IntegratedAcceptance.ps1')
 Write-Output ("Result: {0} passed, {1} failed" -f $script:passed, $script:failed)
 if ($script:failed -gt 0) {

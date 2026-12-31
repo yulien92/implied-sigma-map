@@ -522,7 +522,7 @@ Get-FileHash -Algorithm SHA256 .\SPX_Implied_Sigma_Map.pine
 
 ## Task 10: Deliver level labels and the on-chart status badge
 
-**Progress (2026-09-09):** Local implementation contracts and the complete deterministic label/badge fixture matrix pass in the 68-test suite. Checkpoint C2 is locally satisfied for SRC-RC1-T10. This does not prove Pine execution: exact-source compilation, visual, replay and live acceptance remain blocked by unavailable browser/Computer Use tools. See the current evidence ledger.
+**Progress (2026-09-09):** Local label/badge acceptance was recorded for SRC-RC1-T10. The user subsequently approved four review corrections and removal of disconnected presentation code; SRC-RC1-REVIEW1 passed 73 local tests and the user reported successful TradingView compilation. The evidence ledger records the report and unchanged local hashes separately from the full exact-source G3 procedure. Visual, replay, live and Profiler acceptance remain open.
 
 **Description:** Implement the exact label content/density pipeline, global Nearest Only selection, right-side lanes, same-tick duplicate suppression, optional `ΔPx`, theme-safe text, and the single `CU-A01` status label with approved state/mode content and placement.
 
@@ -617,12 +617,14 @@ Get-FileHash -Algorithm SHA256 .\SPX_Implied_Sigma_Map.pine
 
 - [ ] G0, G1, and G2 are `PASS` for the exact integrated RC.
 - [x] No local failure or unmapped normative criterion remains.
-- [x] The evidence packet records compilation/runtime gates as `BLOCKED` with the unavailable execution tool identified; no runtime pass is inferred.
+- [x] The evidence packet distinguishes local checks, user-reported compilation and open exact-source/runtime gates, with missing observation context identified.
 - [ ] Proceed to the existing TradingView session only under an approved execution turn; do not save or publish to cloud.
 
 ## 13. Phase E — TradingView integration evidence
 
 ## Task 13: Compile the exact RC and validate the Inputs experience
+
+**Progress (2026-09-09):** The user reports that the corrected indicator compiles without problems in TradingView (REPORT-COMPILE-REVIEW1-001). Local source hashes remain unchanged. The combined exact-source/add-update criterion below and the G4 Inputs/migration matrix remain open because their detailed observations have not been recorded.
 
 **Description:** Paste the complete exact RC into a clean Pine Editor context, verify against truncation, compile/add it on an isolated or duplicated chart, and execute the G4 Inputs and eight-persona migration matrix without overwriting the only 1.5.4 configuration.
 

@@ -10,13 +10,66 @@ function Get-IndentedExecutableBlock {
         ForEach-Object TrimEnd) -join "`n")
 }
 
+function Remove-RetiredBaselinePresentation {
+    param([string]$Source)
+    # Approved 2026-09-09 cleanup only. The immutable baseline is normalized here;
+    # the current source is not filtered, so extra edits still fail exact equality.
+    $retiredBlocks = @(
+@'
+float putCallIvSpreadPct = na
+float putCallIvRatio = na
+if ivInputsValid
+    putCallIvSpreadPct := putDailyAtmIvPct - callDailyAtmIvPct
+    putCallIvRatio := putDailyAtmIvPct / callDailyAtmIvPct
+'@
+@'
+string atmStrikeStatus = "NOT PROVIDED"
+if atmStrikeProvided and not atmStrikeReferenceProvided
+    atmStrikeStatus := "REFERENCE NOT PROVIDED"
+else if atmStrikeProvided
+    atmStrikeStatus := "CHECK STRIKE"
+    if atmStrikeValid
+        atmStrikeStatus := "VALID"
+'@
+@'
+string atmIvStatus = "INVALID INPUT"
+if ivInputsValid
+    atmIvStatus := "VALID"
+string ivExpirationCheck = "MANUAL {EM_DASH} VERIFY"
+if ivConfirmedForExpiration
+    ivExpirationCheck := "USER CONFIRMED"
+'@
+@'
+string sigmaMetricRowLabel = "SESSION {BULLET} Current Sigma"
+string distanceMetricRowLabel = "SESSION {BULLET} Move Consumed"
+string contextMetricRowLabel = "SESSION {BULLET} Consumption"
+string regimeMetricRowLabel = "SESSION {BULLET} Regime"
+if not consumptionUsesFixedAtmMap
+    sigmaMetricRowLabel := "SESSION {BULLET} Vol-Normalized Sigma"
+    distanceMetricRowLabel := "SESSION {BULLET} Normalized Distance"
+    contextMetricRowLabel := "SESSION {BULLET} Distance Context"
+    regimeMetricRowLabel := "SESSION {BULLET} Distance Regime"
+'@
+    )
+    foreach ($block in $retiredBlocks) {
+        $normalizedBlock = $block.Replace("`r`n","`n").Replace('{EM_DASH}',[string][char]0x2014).Replace('{BULLET}',[string][char]0x2022)
+        $Source = $Source.Replace($normalizedBlock+"`n",'')
+    }
+    $retiredAssignments = 'atmVixContextColor|atmVix1dContextColor|vix1dVixContextColor|consumptionStatus|regimeColor|consumptionUsesFixedAtmMap'
+    $Source = [regex]::Replace($Source,'(?m)^[ \t]*(?:(?:color|string|bool) )?(?:'+$retiredAssignments+') (?::=|=) [^\n]*\n','')
+    foreach ($name in @('putCallIvSpreadPct','putCallIvRatio','atmStrikeStatus','atmIvStatus','ivExpirationCheck','sigmaMetricRowLabel','distanceMetricRowLabel','contextMetricRowLabel','regimeMetricRowLabel') + ($retiredAssignments -split '\|')) {
+        Assert-NotMatches $canonical ('\b'+$name+'\b') "Retired baseline-only value is still present: $name"
+    }
+    return $Source
+}
+
 Invoke-ContractTest 'Integrated frozen session IV CBOE and validity block is unchanged' {
     $baseline = Read-StrictUtf8 $baselineFixturePath
     $start = '// Confirmed session Anchors and external-volatility source state'
-    $old = Get-IndentedExecutableBlock $baseline $start 'string validationMessage ='
+    $old = Remove-RetiredBaselinePresentation (Get-IndentedExecutableBlock $baseline $start 'string validationMessage =')
     $current = Get-IndentedExecutableBlock $canonical $start '// Component availability and diagnostics'
     # Approved insertions/amendments: isolated Task 4 warning facts, presentation-only DTE, CC-A02 homogeneous VIX comparison basis, CC-A03 Straddle Mid + Expiration Presets, and CC-A04 conditional CBOE requests + daily/var caches.
-    $current = [regex]::Replace($current,'(?ms)^bool manualIvContextRelevant.*?(?=^float putCallIvSpreadPct)','')
+    $current = [regex]::Replace($current,'(?ms)^bool manualIvContextRelevant.*?(?=^float atmSigmaSymmetricPoints)','')
     $dte = 'int expirationCalendarDte = f_calendar_dte(parsedExpirationDateKey, expirationReferenceDateKey, automaticRthTimezone)'
     Assert-Equal ([regex]::Matches($current,'(?m)^'+[regex]::Escape($dte)+'$').Count) 1 'The DTE insertion must be exact and unique.'
     $current = $current.Replace($dte+"`n",'')
@@ -337,7 +390,7 @@ Invoke-ContractTest 'Integrated frozen temporal helpers and movement metrics are
         '    [close, time, time_close, close[1], time[1], time_close[1], finalSessionValue, finalSessionTime]'
     ) -join "`n"
     Assert-Equal $currentCboeHelper $expectedCcA04CboeHelper 'Approved CC-A04 f_cboe_source_payload daily cache drifted.'
-    $old = Get-IndentedExecutableBlock $baseline '// Fixed Sigma levels and live descriptive metrics' '// Session state and persistent drawing objects'
+    $old = Remove-RetiredBaselinePresentation (Get-IndentedExecutableBlock $baseline '// Fixed Sigma levels and live descriptive metrics' '// Session state and persistent drawing objects')
     $current = Get-IndentedExecutableBlock $canonical '// Fixed Sigma levels and live descriptive metrics' 'int enabledAtmAlertCount ='
     $ccA05FixedLevelsBlock = @(
         'if atmMapValid',
@@ -451,7 +504,7 @@ Invoke-ContractTest 'Integrated criterion mapping covers every approved criterio
         Assert-True (-not $definitions.ContainsKey($m.Groups[1].Value)) 'Duplicate evidence definition.'
         $definitions[$m.Groups[1].Value] = $true
     }
-    $testSources = @('tests/Run-Tests.ps1','tests/Test-ChartLabels.ps1','tests/Test-IntegratedAcceptance.ps1') |
+    $testSources = @('tests/Run-Tests.ps1','tests/Test-ChartLabels.ps1','tests/Test-ReviewRegressions.ps1','tests/Test-IntegratedAcceptance.ps1') |
         ForEach-Object { Read-StrictUtf8 (Join-Path $repoRoot $_) }
     $testNames = @([regex]::Matches(($testSources -join "`n"),"(?m)^Invoke-ContractTest '([^']+)'") | ForEach-Object { $_.Groups[1].Value })
     $selectors = [regex]::Matches($trace,'(?m)^\| A-[A-Z]+ \| `([^`]+)` \|$')

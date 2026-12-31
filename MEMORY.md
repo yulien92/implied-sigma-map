@@ -9,18 +9,18 @@ This file mirrors the durable project state without requiring Obsidian, MCP, emb
 
 ## 1. Current State
 
-- **Last updated:** 2026-12-29
-- **Active branch:** `optimize_pinescript_indicator` (unpublished release-candidate worktree; `origin/main` remains on the baseline release lineage)
-- **Current canonical version:** `2.0.0-rc.5` (record ID `SRC-RC5-T14`)
+- **Last updated:** 2026-12-31
+- **Active branch:** `main` / `optimize_pinescript_indicator` (unified worktree snapshot)
+- **Current canonical version:** `2.0.0-rc.5` (record ID `SRC-RC5-T15`)
 - **Language convention:** TradingView-facing Pine labels, tooltips, specs, docs, and tests are in **English**.
 
-### Exact Source Snapshot (`SRC-RC5-T14`)
+### Exact Source Snapshot (`SRC-RC5-T15`)
 
 | File | Bytes | Lines | SHA-256 |
 |---|---:|---:|---|
-| `SPX_Implied_Sigma_Map.pine` (canonical) | 297,214 | 3,941 | `A4CE952CD5C3ACA77D663511DE8791C4DC491E68CB7390B5B72F3599CB7B3DBE` |
+| `SPX_Implied_Sigma_Map.pine` (canonical) | 283,630 | 3,662 | `DF8EA9121D50B2D104E7BE1E7978BB33C9288D53A50FFD6AD91CAA04180B6AE1` |
 | `Implied_Sigma_Map_Commented.pine` (generated) | 297,214 | 3,941 | `A4CE952CD5C3ACA77D663511DE8791C4DC491E68CB7B3DBE` |
-| `Implied_Sigma_Map_Compact.pine` (generated) | 285,883 | 3,455 | `2895CB26EB2CAB5741B83711E64815FB4AC9F62627D50AE443E88078A9DA83AC` |
+| `Implied_Sigma_Map_Compact.pine` (generated) | 272,227 | 3,183 | `653043C82BA32CF4ED34ADC1938C7BDB5AF85A5CAFBF1782146768108536B482` |
 
 ### Budgets & Surface (`2.0.0-rc.5`)
 
@@ -36,9 +36,9 @@ This file mirrors the durable project state without requiring Obsidian, MCP, emb
 | Gate | Status | Notes |
 |---|---|---|
 | `G0` Baseline capture (`SRC-B154`) | `PASS` | Frozen `1.5.4` fixture and manifest immutable |
-| `G1` Local integrity & static contracts (`SRC-RC5-T14`) | `PASS` | `74 passed, 0 failed`; variants synchronized; `0` duplicate top-level decls |
-| `G2` Deterministic behavioral equivalence (`SRC-RC5-T14`) | `BLOCKED` | Local goldens/fixtures pass; paired TradingView `R-PAIR` pending |
-| `G3` Exact-source Pine compilation (`SRC-RC5-T14`) | `BLOCKED` | Not yet compiled in TradingView Pine Editor |
+| `G1` Local integrity & static contracts (`SRC-RC5-T15`) | `PASS` | `79 passed, 0 failed`; variants synchronized; `0` duplicate top-level decls; includes `Test-ReviewRegressions.ps1` |
+| `G2` Deterministic behavioral equivalence (`SRC-RC5-T15`) | `BLOCKED` | Local goldens/fixtures pass; paired TradingView `R-PAIR` pending |
+| `G3` Exact-source Pine compilation (`SRC-RC5-T15`) | `BLOCKED` | Not yet compiled in TradingView Pine Editor |
 | `G4`–`G8` Inputs, Visual QA, Replay, Live, Alerts | `BLOCKED` | Pending TradingView runtime verification |
 | `G9`–`G11` Cloud staging, Public update, Git release | `NOT RUN` | Require explicit promotion/publication approval |
 
@@ -83,7 +83,7 @@ This file mirrors the durable project state without requiring Obsidian, MCP, emb
 
 ## 4. Open Questions & Next Steps
 
-1. **TradingView exact-source compilation (`G3`):** Paste `SPX_Implied_Sigma_Map.pine` (`SRC-RC5-T14`, `3,941` lines) into a clean Pine Editor buffer, verify zero compiler errors/warnings, and profile runtime with Pine Profiler.
+1. **TradingView exact-source compilation (`G3`):** Paste `SPX_Implied_Sigma_Map.pine` (`SRC-RC5-T15`, `3,941` lines) into a clean Pine Editor buffer, verify zero compiler errors/warnings, and profile runtime with Pine Profiler.
 2. **Visual & behavioral QA (`G2`, `G4`–`G7`):** Validate dark/light themes, `ATM Straddle Mid (pts)`, `0DTE`/`1DTE` weekday presets, `Linear` vs `Log-Normal (exp)` levels, `ANCHOR_CAPTURE_DRIFT`, `INTRADAY_RTH_ALIGNMENT`, and conditional CBOE requests (ATM-only vs VIX/VIX1D enabled).
 3. **Alert inventory (`G8`):** Perform read-only inventory of any existing live TradingView alerts before proposing replacement; do not mutate live alerts without explicit user confirmation.
 4. **Promotion & merge gate (`G9`–`G11`):** Keep `2.0.0-rc.5` unpublished on a feature/RC branch until TradingView runtime evidence is recorded and the user explicitly authorizes merging to `main`, promoting to `2.0.0`, or publishing.

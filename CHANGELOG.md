@@ -9,6 +9,7 @@ Summary of the most important changes for non-programmer users.
 - Added **Sigma Projection Model** (`Linear` default preserving bit-for-bit 1.5.4 pricing, or `Log-Normal (exp)` projecting `Anchor × exp(±σ × m)` with consistent log-return `currentSigmaPosition = ln(close / Anchor) / σ`) in `08 · Advanced Calculation` (`CC-A05`).
 - Added warning-only `ANCHOR_CAPTURE_DRIFT` diagnostic with **Anchor/Capture Drift Limit (%)** (default `0.75%`) in `06 · Validation & Warnings` to flag material divergence between the active Anchor and **Underlying at IV Capture** without changing geometry, comparisons, or alerts.
 - Added informational `INTRADAY_RTH_ALIGNMENT` disclosure showing remaining minutes to configured RTH close (`16:00 ET`) and `√(t/T)` scaling during `0DTE` Current Session intraday RTH bars while preserving `READY` status and all frozen validity gates (110 inputs, 86 rendered rows, Quick Setup unchanged at 10 rows, 34 catalog codes).
+- Merged review-regression fixes from `codex/public-release`: gated comparison detail rows on `comparisonAcceptable`, added centralized concise `f_diagnostic_badge_action` copy across all 34 diagnostic codes, moved `DIAG_CONTEXT_THRESHOLDS_INVALID` ownership to Custom Validation, fixed initial Automatic Next Session CBOE wait while preserving independent blockers, removed retired dashboard policy/style abstractions, and added `tests/Test-ReviewRegressions.ps1` (`79` total local tests).
 
 ### 2.0.0-rc.4 — Conditional CBOE requests and session/payload caching (not published)
 

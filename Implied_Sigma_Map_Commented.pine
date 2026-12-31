@@ -243,59 +243,6 @@ const string STYLE_SOLID = "Solid"
 const string STYLE_DASHED = "Dashed"
 const string STYLE_DOTTED = "Dotted"
 
-const string FIELD_POLICY_NO = "NO"
-const string FIELD_POLICY_ALWAYS = "ALWAYS"
-const string FIELD_POLICY_RELEVANT = "RELEVANT"
-const string FIELD_POLICY_ATTENTION = "ATTENTION"
-const string FIELD_POLICY_PARTIAL = "PARTIAL"
-const string FIELD_POLICY_MANUAL_OR_ATTENTION = "MANUAL_OR_ATTENTION"
-const string FIELD_POLICY_PRIMARY_ONLY = "PRIMARY_ONLY"
-const string FIELD_POLICY_SUPPLIED_OR_ATTENTION = "SUPPLIED_OR_ATTENTION"
-const string FIELD_POLICY_SUPPLIED = "SUPPLIED"
-const string FIELD_POLICY_ENCODED_IN_SUMMARY = "ENCODED_IN_SUMMARY"
-const string FIELD_POLICY_ASYMMETRIC_OR_ATTENTION = "ASYMMETRIC_OR_ATTENTION"
-const string FIELD_POLICY_CALCULABLE = "CALCULABLE"
-const string FIELD_POLICY_SELECTED_MAJOR = "SELECTED_MAJOR"
-const string FIELD_POLICY_SELECTED = "SELECTED"
-const string FIELD_POLICY_CUSTOM_PRIMARY = "CUSTOM_PRIMARY"
-const string FIELD_POLICY_CUSTOM_DIAGNOSTICS = "CUSTOM_DIAGNOSTICS"
-const string FIELD_POLICY_ALERTS_ENABLED = "ALERTS_ENABLED"
-
-const string DASH_FIELD_STATUS_OVERALL = "status.overall"
-const string DASH_FIELD_STATUS_PRIMARY_ACTION = "status.primary_action"
-const string DASH_FIELD_STATUS_COMPONENTS = "status.components"
-const string DASH_FIELD_SESSION_MAP = "session.map"
-const string DASH_FIELD_SESSION_ENABLED_MAPS = "session.enabled_maps"
-const string DASH_FIELD_ANCHOR_SUMMARY = "anchor.summary"
-const string DASH_FIELD_ANCHOR_DETAIL = "anchor.detail"
-const string DASH_FIELD_CONTRACT_EXPIRATION_DTE = "contract.expiration_dte"
-const string DASH_FIELD_CONTRACT_STRIKE = "contract.strike"
-const string DASH_FIELD_CONTRACT_STRIKE_REFERENCE = "contract.strike_reference"
-const string DASH_FIELD_IV_METHOD = "iv.method"
-const string DASH_FIELD_IV_CAPTURE = "iv.capture"
-const string DASH_FIELD_IV_ATM_SUMMARY = "iv.atm_summary"
-const string DASH_FIELD_IV_CALL_PUT_LEGS = "iv.call_put_legs"
-const string DASH_FIELD_IV_DIVERGENCE = "iv.divergence"
-const string DASH_FIELD_MOVE_ATM = "move.atm"
-const string DASH_FIELD_RANGE_ATM_1SIGMA = "range.atm_1sigma"
-const string DASH_FIELD_CBOE_VIX1D_SUMMARY = "cboe.vix1d_summary"
-const string DASH_FIELD_CBOE_VIX_SUMMARY = "cboe.vix_summary"
-const string DASH_FIELD_LOCATION_SUMMARY = "location.summary"
-const string DASH_FIELD_MOVEMENT_REFERENCE_DETAIL = "location.movement_reference_detail"
-const string DASH_FIELD_LOCATION_DISTANCE = "location.distance"
-const string DASH_FIELD_LOCATION_CURRENT_PRICE = "location.current_price"
-const string DASH_FIELD_SIGMA_MAJOR_PAIRS = "sigma.major_pairs"
-const string DASH_FIELD_SIGMA_INTERMEDIATE_PAIRS = "sigma.intermediate_pairs"
-const string DASH_FIELD_REFERENCES_ENABLED = "references.enabled"
-const string DASH_FIELD_COMPARISON_SUMMARY = "comparison.summary"
-const string DASH_FIELD_COMPARISON_DETAILS = "comparison.details"
-const string DASH_FIELD_CBOE_CONFIGURATION = "cboe.configuration"
-const string DASH_FIELD_CBOE_VIX1D_DETAILS = "cboe.vix1d_details"
-const string DASH_FIELD_CBOE_VIX_DETAILS = "cboe.vix_details"
-const string DASH_FIELD_VALIDATION_COMPONENTS = "validation.components"
-const string DASH_FIELD_DIAGNOSTICS_ACTIVE = "diagnostics.active"
-const string DASH_FIELD_ALERTS_SUMMARY = "alerts.summary"
-
 const int DASHBOARD_COLUMNS = 3
 const int DASHBOARD_ROWS = 60
 const int DASHBOARD_COMPACT_MAX_ROWS = 9
@@ -314,7 +261,6 @@ const string DASH_ROW_DIAGNOSTIC = "DIAGNOSTIC"
 const string DASH_ROW_LAYOUT_ERROR = "LAYOUT_ERROR"
 
 const string DASH_ROLE_NEUTRAL = "NEUTRAL"
-const string DASH_ROLE_INFO = "INFO"
 
 const string DASH_SECTION_SESSION = "SESSION"
 const string DASH_SECTION_IV = "IV"
@@ -431,9 +377,6 @@ const color COLOR_STATUS_DARK_CRITICAL_BG = color.rgb(75, 29, 36)
 const color COLOR_STATUS_DARK_CRITICAL_TEXT = color.rgb(254, 202, 202)
 const color COLOR_STATUS_LIGHT_CRITICAL_BG = color.rgb(254, 226, 226)
 const color COLOR_STATUS_LIGHT_CRITICAL_TEXT = color.rgb(127, 29, 29)
-
-const string DIRECT_METHOD_TOOLTIP = "Use this mode when your broker provides daily option implied volatility directly. Example: IBKR Daily Midpoint IV."
-const string ANNUAL_METHOD_TOOLTIP = "Use this mode when your broker provides annualized implied volatility. The indicator converts it to daily volatility using sqrt(Trading Days Per Year)."
 
 //=============================================================================
 // Helper functions
@@ -561,6 +504,45 @@ f_diagnostic_action(string diagnosticCode) =>
         result := ACTION_VERIFY
     result
 
+// Concise actions for the badge; detailed facts remain in the message catalog.
+f_diagnostic_badge_action(string diagnosticCode) =>
+    switch diagnosticCode
+        DIAG_CHART_NON_STANDARD => "Use a standard price chart"
+        DIAG_ANCHOR_TIMEFRAME_UNSUPPORTED => "Use a supported Anchor timeframe or Manual Price"
+        DIAG_NO_MAP_SELECTED => "Enable at least one map"
+        DIAG_WAIT_RTH_CLOSE => "Wait for confirmed RTH close"
+        DIAG_ANCHOR_INVALID => "Check the Anchor source or Manual Price"
+        DIAG_ATM_IV_INVALID => "Check Call and Put IV inputs"
+        DIAG_EXPIRATION_MISSING => "Add Expiration"
+        DIAG_EXPIRATION_INVALID => "Check Expiration"
+        DIAG_STRIKE_REFERENCE_MISSING => "Add the IV-capture underlying price"
+        DIAG_STRIKE_DISTANCE_EXCEEDED => "Verify ATM Strike against its selected reference"
+        DIAG_ATTESTATION_EXPIRATION_MISSING => "Confirm IV matches Expiration"
+        DIAG_ATTESTATION_CAPTURE_MISSING => "Confirm Current IV Snapshot"
+        DIAG_CAPTURE_TIME_MISSING => "Add IV Capture Time"
+        DIAG_CAPTURE_TIME_STALE => "Verify IV capture time and refresh the snapshot"
+        DIAG_CAPTURE_TIME_FUTURE => "Correct IV Capture Time"
+        DIAG_CAPTURE_TIME_BAR_RELATIVE => "Verify IV age against the replay bar"
+        DIAG_IV_DIVERGENCE_HIGH => "Verify Call and Put IV divergence"
+        DIAG_ANCHOR_CAPTURE_DRIFT => "Verify Anchor against IV capture underlying"
+        DIAG_INTRADAY_RTH_ALIGNMENT => "Note remaining 0DTE RTH session time"
+        DIAG_CBOE_FINALIZATION_TF_UNSUPPORTED => "Use a supported Next Session timeframe"
+        DIAG_CBOE_SOURCE_TF_INVALID => "Use a CBOE timeframe no higher than the chart"
+        DIAG_CBOE_FINAL_TIME_MISALIGNED => "Align CBOE Final Time with source resolution"
+        DIAG_WAIT_HOST_UPDATE => "Wait for the host bar to reach the final source time"
+        DIAG_WAIT_CBOE_FINAL => "Wait for the exact CBOE final observation"
+        DIAG_VIX1D_UNAVAILABLE => "Verify VIX1D source data"
+        DIAG_VIX_UNAVAILABLE => "Verify VIX source data"
+        DIAG_CBOE_STALE => "Verify CBOE source freshness"
+        DIAG_CBOE_EXPECTED_DELAY => "Wait for the declared CBOE feed delay"
+        DIAG_CBOE_SOURCE_MISMATCH => "Wait for aligned VIX and VIX1D timestamps"
+        DIAG_CBOE_HISTORICAL_UNVERIFIED => "Verify CBOE freshness in live data"
+        DIAG_CUSTOM_VOL_SOURCE => "Verify custom-source annualized percent units"
+        DIAG_CONTEXT_THRESHOLDS_INVALID => "Set Discount below Premium threshold"
+        DIAG_AUTO_FEED_BEST_EFFORT => "Verify the declared CBOE feed mode"
+        DIAG_BENCHMARK_CONTEXT_ONLY => "Treat VIX as market context only"
+        => "Review the indicator configuration"
+
 f_diagnostic_message(string diagnosticCode, float captureAge, int captureLimit, float divergenceValue, float divergenceLimit, float driftPct = na, float driftLimitPct = na, float rthRemainingMinutes = na, float rthSqrtScale = na) =>
     string result = ""
     if diagnosticCode == DIAG_CHART_NON_STANDARD
@@ -666,190 +648,6 @@ f_diagnostic_effect(string diagnosticCode) =>
     else if diagnosticCode == DIAG_AUTO_FEED_BEST_EFFORT or diagnosticCode == DIAG_BENCHMARK_CONTEXT_ONLY or diagnosticCode == DIAG_INTRADAY_RTH_ALIGNMENT
         result := "Informational disclosure; no validity change."
     result
-
-f_dashboard_field_policy(string fieldId, string selectedDetail, bool customSession, bool customIv, bool customSigma, bool customReferences, bool customValidation, bool customDiagnostics) =>
-    string compactPolicy = FIELD_POLICY_NO
-    string standardPolicy = FIELD_POLICY_NO
-    string advancedPolicy = FIELD_POLICY_NO
-    string customPolicy = FIELD_POLICY_NO
-    if fieldId == DASH_FIELD_STATUS_OVERALL
-        compactPolicy := FIELD_POLICY_ALWAYS
-        standardPolicy := FIELD_POLICY_ALWAYS
-        advancedPolicy := FIELD_POLICY_ALWAYS
-        customPolicy := FIELD_POLICY_ALWAYS
-    else if fieldId == DASH_FIELD_STATUS_PRIMARY_ACTION
-        compactPolicy := FIELD_POLICY_ATTENTION
-        standardPolicy := FIELD_POLICY_ATTENTION
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := FIELD_POLICY_CUSTOM_PRIMARY
-    else if fieldId == DASH_FIELD_STATUS_COMPONENTS
-        compactPolicy := FIELD_POLICY_PARTIAL
-        standardPolicy := FIELD_POLICY_ATTENTION
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customValidation ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_SESSION_MAP
-        compactPolicy := FIELD_POLICY_ALWAYS
-        standardPolicy := FIELD_POLICY_ALWAYS
-        advancedPolicy := FIELD_POLICY_ALWAYS
-        customPolicy := customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_SESSION_ENABLED_MAPS
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_ALWAYS
-        advancedPolicy := FIELD_POLICY_ALWAYS
-        customPolicy := customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_ANCHOR_SUMMARY
-        compactPolicy := FIELD_POLICY_ALWAYS
-        standardPolicy := FIELD_POLICY_ALWAYS
-        advancedPolicy := FIELD_POLICY_ALWAYS
-        customPolicy := customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_ANCHOR_DETAIL
-        compactPolicy := FIELD_POLICY_MANUAL_OR_ATTENTION
-        standardPolicy := FIELD_POLICY_ALWAYS
-        advancedPolicy := FIELD_POLICY_ALWAYS
-        customPolicy := customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_CONTRACT_EXPIRATION_DTE
-        compactPolicy := FIELD_POLICY_RELEVANT
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_CONTRACT_STRIKE
-        compactPolicy := FIELD_POLICY_PRIMARY_ONLY
-        standardPolicy := FIELD_POLICY_SUPPLIED_OR_ATTENTION
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_CONTRACT_STRIKE_REFERENCE
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_SUPPLIED
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customSession ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_IV_METHOD
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_IV_CAPTURE
-        compactPolicy := FIELD_POLICY_RELEVANT
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_IV_ATM_SUMMARY
-        compactPolicy := FIELD_POLICY_RELEVANT
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_IV_CALL_PUT_LEGS
-        compactPolicy := FIELD_POLICY_ENCODED_IN_SUMMARY
-        standardPolicy := FIELD_POLICY_ASYMMETRIC_OR_ATTENTION
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_IV_DIVERGENCE
-        compactPolicy := FIELD_POLICY_PRIMARY_ONLY
-        standardPolicy := FIELD_POLICY_ATTENTION
-        advancedPolicy := FIELD_POLICY_CALCULABLE
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_MOVE_ATM
-        compactPolicy := FIELD_POLICY_RELEVANT
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_RANGE_ATM_1SIGMA
-        compactPolicy := FIELD_POLICY_RELEVANT
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_CBOE_VIX1D_SUMMARY
-        compactPolicy := FIELD_POLICY_RELEVANT
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_CBOE_VIX_SUMMARY
-        compactPolicy := FIELD_POLICY_RELEVANT
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_LOCATION_SUMMARY
-        compactPolicy := FIELD_POLICY_RELEVANT
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_MOVEMENT_REFERENCE_DETAIL
-        compactPolicy := FIELD_POLICY_ENCODED_IN_SUMMARY
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_LOCATION_DISTANCE
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_LOCATION_CURRENT_PRICE
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_NO
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customIv ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_SIGMA_MAJOR_PAIRS
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_SELECTED_MAJOR
-        advancedPolicy := FIELD_POLICY_SELECTED
-        customPolicy := customSigma ? FIELD_POLICY_SELECTED : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_SIGMA_INTERMEDIATE_PAIRS
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_NO
-        advancedPolicy := FIELD_POLICY_SELECTED
-        customPolicy := customSigma ? FIELD_POLICY_SELECTED : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_REFERENCES_ENABLED
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customReferences ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_COMPARISON_SUMMARY
-        compactPolicy := FIELD_POLICY_PRIMARY_ONLY
-        standardPolicy := FIELD_POLICY_RELEVANT
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customDiagnostics ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_COMPARISON_DETAILS
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_NO
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customDiagnostics ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_CBOE_CONFIGURATION
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_ATTENTION
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customDiagnostics ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_CBOE_VIX1D_DETAILS
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_ATTENTION
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customDiagnostics ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_CBOE_VIX_DETAILS
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_ATTENTION
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customDiagnostics ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_VALIDATION_COMPONENTS
-        compactPolicy := FIELD_POLICY_PARTIAL
-        standardPolicy := FIELD_POLICY_ATTENTION
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := customValidation ? FIELD_POLICY_RELEVANT : FIELD_POLICY_NO
-    else if fieldId == DASH_FIELD_DIAGNOSTICS_ACTIVE
-        compactPolicy := FIELD_POLICY_PRIMARY_ONLY
-        standardPolicy := FIELD_POLICY_ATTENTION
-        advancedPolicy := FIELD_POLICY_RELEVANT
-        customPolicy := FIELD_POLICY_CUSTOM_DIAGNOSTICS
-    else if fieldId == DASH_FIELD_ALERTS_SUMMARY
-        compactPolicy := FIELD_POLICY_NO
-        standardPolicy := FIELD_POLICY_NO
-        advancedPolicy := FIELD_POLICY_ALERTS_ENABLED
-        customPolicy := customDiagnostics ? FIELD_POLICY_ALERTS_ENABLED : FIELD_POLICY_NO
-    string resolvedPolicy = compactPolicy
-    if selectedDetail == DASHBOARD_STANDARD
-        resolvedPolicy := standardPolicy
-    else if selectedDetail == DASHBOARD_ADVANCED
-        resolvedPolicy := advancedPolicy
-    else if selectedDetail == DASHBOARD_CUSTOM
-        resolvedPolicy := customPolicy
-    resolvedPolicy
 
 f_resolve_theme(string selectedTheme, color backgroundColor) =>
     string result = selectedTheme
@@ -976,30 +774,8 @@ f_role_transparency(string role, string selectedVisualStyle, int customSigmaTran
         result := role == ROLE_ANCHOR ? 8 : role == ROLE_ATM_PRIMARY ? 8 : role == ROLE_ATM_SECONDARY ? 18 : role == ROLE_ATM_TERTIARY ? 30 : role == ROLE_ATM_EXECUTION ? 25 : role == ROLE_ATM_INTERMEDIATE ? 55 : role == ROLE_VIX1D ? 20 : role == ROLE_VIX ? 28 : role == ROLE_PRIOR_DAY ? 35 : 40
     result
 
-f_sigma_role(float magnitude) =>
-    string result = ROLE_ATM_INTERMEDIATE
-    if magnitude == 0.50 or magnitude == 1.50
-        result := ROLE_ATM_EXECUTION
-    else if magnitude == 1.00
-        result := ROLE_ATM_PRIMARY
-    else if magnitude == 2.00
-        result := ROLE_ATM_SECONDARY
-    else if magnitude == 3.00
-        result := ROLE_ATM_TERTIARY
-    result
-
 f_label_density_candidate(string selectedDensity, bool keyCandidate) =>
     selectedDensity == LABEL_DENSITY_ALL or selectedDensity == LABEL_DENSITY_NEAREST or selectedDensity == LABEL_DENSITY_KEY and keyCandidate
-
-f_zone_role(int zoneSlot) =>
-    string result = ROLE_ATM_TERTIARY
-    if zoneSlot == 0 or zoneSlot == 3 or zoneSlot == 4
-        result := ROLE_ATM_EXECUTION
-    else if zoneSlot == 1 or zoneSlot == 2
-        result := ROLE_ATM_PRIMARY
-    else if zoneSlot == 5 or zoneSlot == 6
-        result := ROLE_ATM_SECONDARY
-    result
 
 f_zone_selected(string selectedZoneFill, int zoneSlot) =>
     int lastVisibleSlot = -1
@@ -1683,7 +1459,7 @@ f_dashboard_sigma_side(bool upperSide, float magnitude, bool atmEnabled, bool at
     result
 
 f_dashboard_diagnostic_validation_owned(string diagnosticCode) =>
-    diagnosticCode == DIAG_CHART_NON_STANDARD or diagnosticCode == DIAG_ANCHOR_TIMEFRAME_UNSUPPORTED or diagnosticCode == DIAG_NO_MAP_SELECTED or diagnosticCode == DIAG_WAIT_RTH_CLOSE or diagnosticCode == DIAG_ANCHOR_INVALID or diagnosticCode == DIAG_ATM_IV_INVALID or diagnosticCode == DIAG_EXPIRATION_MISSING or diagnosticCode == DIAG_EXPIRATION_INVALID or diagnosticCode == DIAG_STRIKE_REFERENCE_MISSING or diagnosticCode == DIAG_STRIKE_DISTANCE_EXCEEDED or diagnosticCode == DIAG_ATTESTATION_EXPIRATION_MISSING or diagnosticCode == DIAG_ATTESTATION_CAPTURE_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_CAPTURE_TIME_FUTURE or diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH or diagnosticCode == DIAG_ANCHOR_CAPTURE_DRIFT or diagnosticCode == DIAG_INTRADAY_RTH_ALIGNMENT
+    diagnosticCode == DIAG_CHART_NON_STANDARD or diagnosticCode == DIAG_ANCHOR_TIMEFRAME_UNSUPPORTED or diagnosticCode == DIAG_NO_MAP_SELECTED or diagnosticCode == DIAG_WAIT_RTH_CLOSE or diagnosticCode == DIAG_ANCHOR_INVALID or diagnosticCode == DIAG_ATM_IV_INVALID or diagnosticCode == DIAG_EXPIRATION_MISSING or diagnosticCode == DIAG_EXPIRATION_INVALID or diagnosticCode == DIAG_STRIKE_REFERENCE_MISSING or diagnosticCode == DIAG_STRIKE_DISTANCE_EXCEEDED or diagnosticCode == DIAG_ATTESTATION_EXPIRATION_MISSING or diagnosticCode == DIAG_ATTESTATION_CAPTURE_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_MISSING or diagnosticCode == DIAG_CAPTURE_TIME_STALE or diagnosticCode == DIAG_CAPTURE_TIME_FUTURE or diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_IV_DIVERGENCE_HIGH or diagnosticCode == DIAG_ANCHOR_CAPTURE_DRIFT or diagnosticCode == DIAG_INTRADAY_RTH_ALIGNMENT or diagnosticCode == DIAG_CONTEXT_THRESHOLDS_INVALID
 
 f_dashboard_diagnostic_disclosure(string diagnosticCode) =>
     diagnosticCode == DIAG_CAPTURE_TIME_BAR_RELATIVE or diagnosticCode == DIAG_INTRADAY_RTH_ALIGNMENT or diagnosticCode == DIAG_AUTO_FEED_BEST_EFFORT or diagnosticCode == DIAG_BENCHMARK_CONTEXT_ONLY
@@ -2660,12 +2436,6 @@ if manualIvDiagnosticsEligible and anchorValid and ivSnapshotReferenceMode == SN
     anchorCaptureDriftPct := math.abs(resolvedAnchor - ivSnapshotUnderlyingPrice) / resolvedAnchor * 100.0
 bool anchorCaptureDriftHigh = manualIvDiagnosticsEligible and anchorValid and ivSnapshotReferenceMode == SNAPSHOT_REFERENCE_MANUAL and ivSnapshotUnderlyingPrice > 0.0 and not na(anchorCaptureDriftPct) and anchorCaptureDriftPct > anchorCaptureDriftLimitPct
 
-float putCallIvSpreadPct = na
-float putCallIvRatio = na
-if ivInputsValid
-    putCallIvSpreadPct := putDailyAtmIvPct - callDailyAtmIvPct
-    putCallIvRatio := putDailyAtmIvPct / callDailyAtmIvPct
-
 float atmSigmaSymmetricPoints = na
 float atmUpperSigmaPoints = na
 float atmLowerSigmaPoints = na
@@ -2826,42 +2596,30 @@ if vix1dDataValid and vixDataValid and not na(vix1dDailyVolDecimal) and not na(v
 string atmVixContext = "N/A"
 string atmVix1dContext = "N/A"
 string vix1dVixContext = "N/A"
-color atmVixContextColor = color.new(color.white, 15)
-color atmVix1dContextColor = color.new(color.white, 15)
-color vix1dVixContextColor = color.new(color.white, 15)
 bool contextThresholdsValid = volDiscountThreshold < volPremiumThreshold
 if not na(atmVixRatio) and contextThresholdsValid
     if atmVixRatio < volDiscountThreshold
         atmVixContext := "SHORT-TERM VOL DISCOUNT"
-        atmVixContextColor := color.rgb(115, 170, 235)
     else if atmVixRatio <= volPremiumThreshold
         atmVixContext := "ALIGNED"
-        atmVixContextColor := color.rgb(85, 200, 175)
     else
         atmVixContext := "SHORT-TERM VOL PREMIUM"
-        atmVixContextColor := color.rgb(245, 195, 75)
 
 if not na(atmVix1dRatio) and contextThresholdsValid
     if atmVix1dRatio < volDiscountThreshold
         atmVix1dContext := "EXPIRATION VOL DISCOUNT"
-        atmVix1dContextColor := color.rgb(115, 170, 235)
     else if atmVix1dRatio <= volPremiumThreshold
         atmVix1dContext := "SHORT-TERM VOL ALIGNED"
-        atmVix1dContextColor := color.rgb(85, 200, 175)
     else
         atmVix1dContext := "EXPIRATION VOL PREMIUM"
-        atmVix1dContextColor := color.rgb(245, 195, 75)
 
 if not na(vix1dVixRatio) and contextThresholdsValid
     if vix1dVixRatio < volDiscountThreshold
         vix1dVixContext := "NEAR-TERM VOL DISCOUNT"
-        vix1dVixContextColor := color.rgb(115, 170, 235)
     else if vix1dVixRatio <= volPremiumThreshold
         vix1dVixContext := "TERM STRUCTURE ALIGNED"
-        vix1dVixContextColor := color.rgb(85, 200, 175)
     else
         vix1dVixContext := "NEAR-TERM VOL PREMIUM"
-        vix1dVixContextColor := color.rgb(245, 195, 75)
 
 // Strike validation uses the underlying observed with the IV snapshot. Anchor is
 // available only through an explicit user choice and is never a silent fallback.
@@ -2880,13 +2638,6 @@ bool atmStrikeReferenceProvided = not na(atmStrikeReferencePrice) and atmStrikeR
 if atmStrikeProvided and atmStrikeReferenceProvided
     atmStrikeDistancePct := math.abs(atmStrike - atmStrikeReferencePrice) / atmStrikeReferencePrice * 100.0
 bool atmStrikeValid = atmStrikeProvided and atmStrikeReferenceProvided and not na(atmStrikeDistancePct) and atmStrikeDistancePct <= atmStrikeDistanceThresholdPct
-string atmStrikeStatus = "NOT PROVIDED"
-if atmStrikeProvided and not atmStrikeReferenceProvided
-    atmStrikeStatus := "REFERENCE NOT PROVIDED"
-else if atmStrikeProvided
-    atmStrikeStatus := "CHECK STRIKE"
-    if atmStrikeValid
-        atmStrikeStatus := "VALID"
 
 // Session state remains tied to confirmed bar closes. Contract validation uses
 // today's wall-clock date on an open realtime bar so a weekly or multi-day bar's
@@ -2923,13 +2674,6 @@ if expirationValid
     expirationStatus := "VALID"
 else if expirationProvided
     expirationStatus := "INVALID"
-
-string atmIvStatus = "INVALID INPUT"
-if ivInputsValid
-    atmIvStatus := "VALID"
-string ivExpirationCheck = "MANUAL — VERIFY"
-if ivConfirmedForExpiration
-    ivExpirationCheck := "USER CONFIRMED"
 
 bool waitingForVixFinal = mapMode == MAP_NEXT and nextSessionCboeFinalizationTimeframeSupported and cboeFinalTimeAligned and anchorValid and displayVixMap and latestVixDataValid and not vixFinalReady
 bool waitingForVix1dFinal = mapMode == MAP_NEXT and nextSessionCboeFinalizationTimeframeSupported and cboeFinalTimeAligned and anchorValid and displayVix1dMap and latestVix1dDataValid and not vix1dFinalReady
@@ -3011,8 +2755,8 @@ bool mapIsValid = anchorValid and enabledMapCount > 0 and validEnabledMapCount >
 // Component availability and diagnostics form a presentation-only layer over
 // frozen truth flags. No aggregate state feeds calculations or alert gates.
 bool atmComponentWaiting = displayAtmMap and waitingForRthClose and ivInputsValid
-bool vix1dComponentWaiting = displayVix1dMap and ((waitingForRthClose and vix1dDataValid) or waitingForVix1dFinal)
-bool vixComponentWaiting = displayVixMap and ((waitingForRthClose and vixDataValid) or waitingForVixFinal)
+bool vix1dComponentWaiting = displayVix1dMap and ((waitingForRthClose and activeCboeConfigurationUsable and latestVix1dDataValid) or waitingForVix1dFinal)
+bool vixComponentWaiting = displayVixMap and ((waitingForRthClose and activeCboeConfigurationUsable and latestVixDataValid) or waitingForVixFinal)
 string atmComponentAvailability = f_component_availability(displayAtmMap, atmMapValid, atmComponentWaiting)
 string vix1dComponentAvailability = f_component_availability(displayVix1dMap, vix1dMapValid, vix1dComponentWaiting)
 string vixComponentAvailability = f_component_availability(displayVixMap, vixMapValid, vixComponentWaiting)
@@ -3220,7 +2964,6 @@ float currentSigmaPosition = na
 float movementDistancePct = na
 float consumptionSigmaPoints = na
 bool consumptionReferenceValid = false
-bool consumptionUsesFixedAtmMap = consumptionReference == CONSUMPTION_ATM
 if consumptionReference == CONSUMPTION_ATM
     consumptionSigmaPoints := atmUpperSigmaPoints
     if close < resolvedAnchor
@@ -3241,40 +2984,18 @@ if consumptionReferenceValid and movementMetricsEnabled and consumptionSigmaPoin
     movementDistancePct := math.abs(currentSigmaPosition) * 100.0
 
 string volatilityRegime = "N/A"
-string consumptionStatus = "N/A"
-color regimeColor = color.new(color.white, 15)
 if not na(currentSigmaPosition)
     float absoluteSigma = math.abs(currentSigmaPosition)
     if absoluteSigma < 0.50
         volatilityRegime := "BALANCE"
-        consumptionStatus := "Balance"
-        regimeColor := color.rgb(85, 200, 175)
     else if absoluteSigma < 1.00
         volatilityRegime := "DECISION"
-        consumptionStatus := "Decision"
-        regimeColor := color.rgb(115, 170, 235)
     else if absoluteSigma < 1.50
         volatilityRegime := "EXPANSION"
-        consumptionStatus := "1σ exceeded"
-        regimeColor := color.rgb(245, 195, 75)
     else if absoluteSigma < 2.00
         volatilityRegime := "EXTREME EXPANSION"
-        consumptionStatus := "1.5σ exceeded"
-        regimeColor := color.rgb(250, 125, 65)
     else
         volatilityRegime := "TAIL"
-        consumptionStatus := "2σ exceeded"
-        regimeColor := color.rgb(225, 80, 125)
-
-string sigmaMetricRowLabel = "SESSION • Current Sigma"
-string distanceMetricRowLabel = "SESSION • Move Consumed"
-string contextMetricRowLabel = "SESSION • Consumption"
-string regimeMetricRowLabel = "SESSION • Regime"
-if not consumptionUsesFixedAtmMap
-    sigmaMetricRowLabel := "SESSION • Vol-Normalized Sigma"
-    distanceMetricRowLabel := "SESSION • Normalized Distance"
-    contextMetricRowLabel := "SESSION • Distance Context"
-    regimeMetricRowLabel := "SESSION • Distance Regime"
 
 bool anyAtmAlertEnabled = enableCrossAbove050 or enableCrossBelow050 or enableCrossAbove100 or enableCrossBelow100 or enableCrossAbove150 or enableCrossBelow150 or enableCrossAbove200 or enableCrossBelow200 or enableReentryBelow100 or enableReentryAbove100
 int enabledAtmAlertCount = (enableCrossAbove050 ? 1 : 0) + (enableCrossBelow050 ? 1 : 0) + (enableCrossAbove100 ? 1 : 0) + (enableCrossBelow100 ? 1 : 0) + (enableCrossAbove150 ? 1 : 0) + (enableCrossBelow150 ? 1 : 0) + (enableCrossAbove200 ? 1 : 0) + (enableCrossBelow200 ? 1 : 0) + (enableReentryBelow100 ? 1 : 0) + (enableReentryAbove100 ? 1 : 0)
@@ -3587,11 +3308,11 @@ if barstate.islast
     f_apply_label_plan(chartLabelHandles, chartLinePlanPrices, chartLabelVisibility, labelBar, resolvedAnchor, close, syminfo.mintick, resolvedAnchorSource, labelMode, labelSize, showPriceDistance, dashboardPrimaryTextColor, dashboardMutedTextColor)
 
     bool badgeVisible = onChartStatusMode != STATUS_OFF and (aggregateState == AGGREGATE_INVALID or aggregateState == AGGREGATE_PARTIAL or onChartStatusMode == STATUS_WARNINGS_ERRORS and (aggregateState == AGGREGATE_WAITING or aggregateState == AGGREGATE_REVIEW))
-    string badgeAction = primaryDiagnosticAction
+    string badgeAction = f_diagnostic_badge_action(primaryDiagnosticCode)
     if badgeVisible and aggregateState == AGGREGATE_PARTIAL
         string badgeComponents = f_dashboard_join(f_badge_component("ATM", atmComponentAvailability), f_badge_component("VIX1D", vix1dComponentAvailability), "; ")
         badgeComponents := f_dashboard_join(badgeComponents, f_badge_component("VIX", vixComponentAvailability), "; ")
-        badgeAction := badgeComponents + " · " + primaryDiagnosticAction
+        badgeAction := badgeComponents + " · " + badgeAction
     string badgeText = badgeVisible ? aggregateSymbol + " " + aggregateState + " · " + badgeAction : ""
     bool badgeBelowBar = enableDashboard and str.startswith(dashboardPositionInput, "Top")
     bool badgePriceChanged = na(close) != na(prevBadgeClose) or (not na(close) and close != prevBadgeClose)
@@ -3815,12 +3536,12 @@ if enableDashboard and not na(dashboard) and barstate.islast
         if anyCboeMapEnabled
             string comparisonContext = comparisonAcceptable ? "All enabled comparisons usable" : "Review timing, metadata, and source state"
             f_dashboard_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, DASH_SECTION_COMPARISON_SUMMARY, DASH_ROW_METRIC, "Context", comparisonStatus, comparisonContext, DASH_ROLE_NEUTRAL, "")
-            if displayVix1dMap and not na(atmVix1dRatio)
+            if comparisonAcceptable and displayVix1dMap and not na(atmVix1dRatio)
                 f_dashboard_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, DASH_SECTION_COMPARISON_DETAIL, DASH_ROW_METRIC, "ATM / VIX1D", f_number(atmVix1dRatio, "0.00") + "×", atmVix1dContext, DASH_ROLE_NEUTRAL, "")
-            if displayVixMap and not na(atmVixRatio)
+            if comparisonAcceptable and displayVixMap and not na(atmVixRatio)
                 string atmVixDetail = f_number(atmVixSpreadPct, "0.0000") + "% · " + atmVixContext
                 f_dashboard_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, DASH_SECTION_COMPARISON_DETAIL, DASH_ROW_METRIC, "ATM / VIX", f_number(atmVixRatio, "0.00") + "×", atmVixDetail, DASH_ROLE_NEUTRAL, "")
-            if displayVix1dMap and displayVixMap and not na(vix1dVixRatio)
+            if comparisonAcceptable and displayVix1dMap and displayVixMap and not na(vix1dVixRatio)
                 f_dashboard_fact_add(dashboardFactSections, dashboardFactKinds, dashboardFactFields, dashboardFactValues, dashboardFactContexts, dashboardFactRoles, dashboardFactCodes, DASH_SECTION_COMPARISON_DETAIL, DASH_ROW_METRIC, "VIX1D / VIX", f_number(vix1dVixRatio, "0.00") + "×", vix1dVixContext, DASH_ROLE_NEUTRAL, "")
 
             string sourceContractValue = cboeSourceTimeframe + " min · " + cboeFeedModeDisplay

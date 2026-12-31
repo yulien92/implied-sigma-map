@@ -1,7 +1,7 @@
 # RC criterion-level acceptance map
 
-Source under review: `SRC-RC5-T14`, version `2.0.0-rc.5`, canonical SHA-256
-`A4CE952CD5C3ACA77D663511DE8791C4DC491E68CB7390B5B72F3599CB7B3DBE`.
+Source under review: `SRC-RC5-T15`, version `2.0.0-rc.5`, canonical SHA-256
+`DF8EA9121D50B2D104E7BE1E7978BB33C9288D53A50FFD6AD91CAA04180B6AE1`.
 
 This is a coverage map, not a pass report. A local assertion does not execute Pine.
 All runtime scenarios below are **BLOCKED** in this session because no browser or
@@ -12,7 +12,8 @@ Computer Use execution tool is exposed. Gate outcomes belong in the
 
 Each expression below selects named `Invoke-ContractTest` cases from
 [Run-Tests.ps1](../../tests/Run-Tests.ps1),
-[Test-ChartLabels.ps1](../../tests/Test-ChartLabels.ps1), or
+[Test-ChartLabels.ps1](../../tests/Test-ChartLabels.ps1),
+[Test-ReviewRegressions.ps1](../../tests/Test-ReviewRegressions.ps1), or
 [Test-IntegratedAcceptance.ps1](../../tests/Test-IntegratedAcceptance.ps1).
 Expressions are checked by the suite; they are not Pine line-coverage claims.
 
@@ -21,14 +22,14 @@ Expressions are checked by the suite; they are not Pine line-coverage claims.
 | A-BASE | `^Frozen 1.5.4 fixture and manifest` |
 | A-INPUT | `^RC (identity\|inputs\|calculation inputs)` |
 | A-WARN | `^(Manual IV\|Call Put divergence)` |
-| A-STATE | `^(Component and aggregate\|Primary diagnostic\|Diagnostic catalog)` |
-| A-PRESET | `^(Dashboard field policies\|Magnitude ATM scope)` |
+| A-STATE | `^(Component and aggregate\|Primary diagnostic\|Diagnostic catalog\|Review regression initial)` |
+| A-PRESET | `^(Dashboard rendered modes\|Magnitude ATM scope)` |
 | A-STYLE | `^(Theme palettes\|Dashboard semantic status palettes)` |
-| A-DASH | `^(Compact dashboard\|Standard dashboard\|Advanced dashboard\|Custom dashboard\|Expanded \|Dashboard lifecycle)` |
-| A-CHART | `^Task (9\|10) ` |
+| A-DASH | `^(Compact dashboard\|Standard dashboard\|Advanced dashboard\|Custom dashboard\|Expanded \|Dashboard lifecycle\|Review regression (comparison\|Custom))` |
+| A-CHART | `^(Task (9\|10) \|Review regression badge)` |
 | A-EQUIV | `^(Integrated frozen\|Integrated all ten alert\|Daily-IV formulas\|VIX maps\|Cross-source alignment\|Comparison confidence)` |
 | A-NUM | `^Golden fixture units and calculations` |
-| A-TOPO | `^(Source-aware topology\|Request and alert topology\|Persistent object budgets\|Frozen alert titles)` |
+| A-TOPO | `^(Source-aware topology\|Request and alert topology\|Persistent object budgets\|Frozen alert titles\|Review regression retired)` |
 | A-DOC | `^(Integrated migration\|Integrated current documentation\|UI-overhaul evidence ledger\|Release lineage\|Integrated criterion)` |
 
 ## Named runtime and procedural scenarios
